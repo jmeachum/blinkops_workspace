@@ -113,12 +113,8 @@ workflow:
         include_full_response: true
         inputs:
           Command: |-
-            echo "AWS vars present:"; env | grep -o '^AWS_[A-Z_]*' | sort
-            ls -la ~/.aws 2>/dev/null || echo "no ~/.aws directory"
-            cd test_terraform
-            terraform plan -var="instance_type={{inputs.instance_type}}" --out=../out.txt > /dev/null
-
-            terraform show -json ../out.txt
+            env | cut -d= -f1 | sort
+            echo $TERRAFORM_USER
           Version: 1.15.5
           working_directory: '{{get_file(''repository_folder'').identifier}}'
         connections:
@@ -129,6 +125,7 @@ workflow:
         include_full_response: true
         inputs:
           Command: |-
+            env | cut -d= -f1 | sort
             ls
             aws s3api put-object --bucket s3-bucket-with-versioning-enabled --key plan/out.txt --body ./out.txt
           cli_version: 2.23.11
