@@ -1,0 +1,28 @@
+name: Hello World
+automation_type: on_demand
+desc: This is Hello World
+inputs:
+  Name:
+    default: Jon
+    display_name: Name
+    index: 1
+    placeholder: Name for greeting
+    required: true
+    type: text
+steps: []
+workflow:
+  - section: Steps
+    steps:
+      - action: core.bash
+        id: S2
+        name: Run Bash Script
+        inputs:
+          code: echo "Hello {{inputs.Name}}"
+      - action: core.pythonV2
+        id: S4
+        name: Print hello world using Python
+        inputs:
+          cli_version: 3.13.9
+          code: |-
+            print("hello " + context.inputs.Name)
+            print(context.steps.S2.output)
