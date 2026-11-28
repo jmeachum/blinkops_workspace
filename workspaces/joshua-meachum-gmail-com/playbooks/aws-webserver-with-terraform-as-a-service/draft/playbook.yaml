@@ -113,6 +113,8 @@ workflow:
         include_full_response: true
         inputs:
           Command: |-
+            echo "AWS vars present:"; env | grep -o '^AWS_[A-Z_]*' | sort
+            ls -la ~/.aws 2>/dev/null || echo "no ~/.aws directory"
             cd test_terraform
             terraform plan -var="instance_type={{inputs.instance_type}}" --out=../out.txt > /dev/null
 
