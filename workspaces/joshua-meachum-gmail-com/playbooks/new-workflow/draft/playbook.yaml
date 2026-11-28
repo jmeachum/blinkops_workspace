@@ -17,7 +17,7 @@ workflow:
         inputs:
           condition:
             sentence:
-              - lvalue: '{{event.payload.Tags}}'
+              - lvalue: len({{event.payload.Tags}})
                 op: Less or equals to
                 rvalue: "1"
         steps:
