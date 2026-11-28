@@ -1,0 +1,10 @@
+name: New Workflow
+automation_type: event
+desc: This Workflow will be triggered when a new EC2 instance is created and will check the tags.
+steps: []
+workflow:
+  - section: Steps
+    steps:
+      - action: empty_action
+        id: S1
+        name: 'Action #'
