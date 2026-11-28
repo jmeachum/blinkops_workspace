@@ -1,0 +1,99 @@
+name: AWS webserver with Terraform as a service
+automation_type: on_demand
+inputs:
+  instance_type:
+    allow_free_text: false
+    default: t2.micro
+    index: 1
+    options:
+      - t2.micro
+      - t2.medium
+      - t2.large
+    options_type: static
+    required: false
+    type: single-select
+  reason:
+    index: 2
+    instructions:
+      description: Required if not t2.micro
+      is_visible: true
+      type: helper_text
+    required: false
+    type: text
+steps: []
+workflow:
+  - section: Steps
+    steps:
+      - action: internal.ifCondition
+        id: S1
+        inputs:
+          condition:
+            sentence:
+              - lvalue: '{{inputs.instance_type}}'
+                op: Not equals
+                rvalue: t2.micro
+        steps:
+          - action: internal.ifTrueBranch
+            id: S2
+            name: If true branch
+            steps:
+              - action: system.AskQuestionViaSlack
+                id: S5
+                name: Ask a question via Slack
+                inputs:
+                  Answers: Yes,No
+                  Question: '*{{metadata.user_email}} is trying to use {{inputs.instance_type}}. Reason: {{inputs.reason}}'
+                  To: '#random'
+                  add_free_text_answer: false
+                  default_timeout_response: "no"
+                  include_message_info: true
+                  include_user_info: true
+                  leave_blocks: true
+                  response_message: Thanks for answering the question
+                connections:
+                  slack: my_slack_connection
+              - action: internal.ifCondition
+                id: S6
+                inputs:
+                  condition:
+                    sentence:
+                      - lvalue: '{{steps.S5.output.status}}'
+                        op: Equals
+                        rvalue: "No"
+                steps:
+                  - action: internal.ifTrueBranch
+                    id: S7
+                    name: If true branch
+                    steps:
+                      - action: internal.EndRun
+                        id: S9
+                        inputs:
+                          Status: Completed
+                  - action: internal.ifFalseBranch
+                    id: S8
+                    name: If false branch
+          - action: internal.ifFalseBranch
+            id: S3
+            name: If false branch
+      - action: github.github_gitclone
+        id: S10
+        name: Clone
+        inputs:
+          destination: repository_folder
+          repo:
+            value: https://github.com/jmeachum/test_terraform
+            display_name: |-
+              jmeachum/test_terraform
+              https://github.com/jmeachum/test_terraform
+        connections:
+          github: my_github_connection
+      - action: core.terraform
+        id: S11
+        name: Run Terraform CLI Script
+        inputs:
+          Command: |-
+            cd repository_folder
+            terraform init
+          Version: 1.15.5
+        connections:
+          aws: pluralsight
