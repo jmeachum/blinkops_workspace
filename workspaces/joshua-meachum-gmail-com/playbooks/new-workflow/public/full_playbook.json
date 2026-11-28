@@ -1,0 +1,163 @@
+{
+  "actions": [
+    {
+      "action_full_name": "internal.ifCondition",
+      "collection_icon_uri": "",
+      "collection_name": "core",
+      "full_name": "Core",
+      "id": "023b29d0-6476-4a29-aba9-a36ed86fc224",
+      "name": "Core"
+    },
+    {
+      "action_full_name": "internal.ifTrueBranch",
+      "collection_icon_uri": "",
+      "collection_name": "",
+      "full_name": "",
+      "id": "",
+      "name": ""
+    },
+    {
+      "action_full_name": "slack.SendMessageV3",
+      "collection_icon_uri": "",
+      "collection_name": "slack",
+      "full_name": "Slack",
+      "id": "98fe5064-fbb2-5ae5-ad68-620ffdb23f2e",
+      "name": "Slack"
+    },
+    {
+      "action_full_name": "internal.ifFalseBranch",
+      "collection_icon_uri": "",
+      "collection_name": "",
+      "full_name": "",
+      "id": "",
+      "name": ""
+    },
+    {
+      "action_full_name": "internal.ifCondition",
+      "collection_icon_uri": "",
+      "collection_name": "core",
+      "full_name": "Core",
+      "id": "023b29d0-6476-4a29-aba9-a36ed86fc224",
+      "name": "Core"
+    },
+    {
+      "action_full_name": "internal.ifTrueBranch",
+      "collection_icon_uri": "",
+      "collection_name": "",
+      "full_name": "",
+      "id": "",
+      "name": ""
+    },
+    {
+      "action_full_name": "slack.SendMessageV3",
+      "collection_icon_uri": "",
+      "collection_name": "slack",
+      "full_name": "Slack",
+      "id": "98fe5064-fbb2-5ae5-ad68-620ffdb23f2e",
+      "name": "Slack"
+    },
+    {
+      "action_full_name": "internal.ifFalseBranch",
+      "collection_icon_uri": "",
+      "collection_name": "",
+      "full_name": "",
+      "id": "",
+      "name": ""
+    }
+  ],
+  "active": false,
+  "analyst_copilot_workflow": false,
+  "automation_origin_id": null,
+  "automation_type": "event",
+  "branch": "public",
+  "branched_from": 0,
+  "created_at": 1795899553436,
+  "created_by": "joshua.meachum@gmail.com",
+  "custom_timeout": 0,
+  "deleted": null,
+  "display_settings": {
+    "description": "",
+    "display_as_html": false,
+    "icon": "s3-icons://icons/aws.svg",
+    "name": ""
+  },
+  "execution_rate_limit": {
+    "limit": 0,
+    "period_minutes": 0
+  },
+  "has_published_version": false,
+  "icon": "s3-icons://icons/aws.svg",
+  "id": "41ae4c72-3036-4731-8ab8-73641d760620",
+  "inputs_outputs_signature": "{\"inputs\":[],\"outputs\":[]}",
+  "is_icon_selected_by_user": true,
+  "is_otb": false,
+  "is_published": false,
+  "is_request": false,
+  "max_concurrency_level": 0,
+  "name": "New Workflow",
+  "notification_emails": "",
+  "pack": {
+    "actions": [
+      "bash",
+      "python",
+      "core",
+      "slack",
+      "internal",
+      "file and system utilities",
+      "github",
+      "terraform",
+      "aws",
+      "email",
+      "array utilities",
+      "utilities",
+      "aws iam identity center"
+    ],
+    "created_at": 1795720957035,
+    "created_by": "c8062a53-a451-44a0-8713-f909e4b6e223@service-accounts.blinkops.com",
+    "deployed_from_other_ws_at": 0,
+    "deployed_from_ws_name": "",
+    "description": "",
+    "display_name": "Home",
+    "full_name": "joshua_meachum_gmail_com-home",
+    "has_replica_connection_mapping": false,
+    "id": "14f7e7c1-e937-46e7-acd0-911e04d24dc4",
+    "is_replica_connections_valid": false,
+    "link_type": "unshared",
+    "name": "home",
+    "primary_pack_id": {
+      "String": "",
+      "Valid": false
+    },
+    "tags": null,
+    "tenant_id": "60467ecc-46e0-4afc-a37c-ad7573a62758",
+    "updated_at": 1796158179269,
+    "updated_by": "joshua.meachum@gmail.com",
+    "workspace_id": "2f31d9a5-5a46-4906-bf5c-66ff6b1c9ded"
+  },
+  "pack_id": "14f7e7c1-e937-46e7-acd0-911e04d24dc4",
+  "playbook_to_run_on_error": "",
+  "playbook_version_generation_id": 1,
+  "playbook_version_id": "ddc96d13-12b4-457f-8080-149d97089d88",
+  "runner": "",
+  "show_description_on_canvas": false,
+  "source": "",
+  "state": "signed",
+  "step_transition_limit": 0,
+  "tags": [],
+  "tenant_id": "60467ecc-46e0-4afc-a37c-ad7573a62758",
+  "updated_at": 1795899553436,
+  "updated_by": "joshua.meachum@gmail.com",
+  "used_connections": [
+    "my_slack_connection"
+  ],
+  "used_global_variables": [],
+  "used_subflows": [],
+  "used_tables": null,
+  "version": "",
+  "version_id": 1,
+  "wizard_id": {
+    "String": "",
+    "Valid": false
+  },
+  "workspace_id": "2f31d9a5-5a46-4906-bf5c-66ff6b1c9ded"
+}
