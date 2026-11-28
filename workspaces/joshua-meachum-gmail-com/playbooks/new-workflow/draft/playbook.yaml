@@ -17,7 +17,7 @@ workflow:
         inputs:
           condition:
             sentence:
-              - lvalue: len({{event.payload.Tags}})
+              - lvalue: '{{len(value_or_default(event.payload.Tags, []))}}'
                 op: Less or equals to
                 rvalue: "1"
         steps:
