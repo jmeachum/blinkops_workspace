@@ -29,7 +29,7 @@ workflow:
                 id: S5
                 name: Send Message
                 inputs:
-                  Channel: Random
+                  Channel: '#random'
                   Content: |
                     The following instance {{event.payload.InstanceId}} in {{event.payload.Placement}} violates tagging policy. Here are the attached tags: {{event.payload.Tags}}
                   send_to: Channel
