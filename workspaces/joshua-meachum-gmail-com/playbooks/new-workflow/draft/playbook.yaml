@@ -1,10 +1,35 @@
 name: New Workflow
 automation_type: event
 desc: This Workflow will be triggered when a new EC2 instance is created and will check the tags.
+triggers:
+  polling:
+    - trigger_type: aws_new_instances
+      name: New EC2 Instances
+      inputs:
+        region: eu-west-1
+      polling_interval_minutes: 5
 steps: []
 workflow:
   - section: Steps
     steps:
-      - action: empty_action
+      - action: internal.ifCondition
         id: S1
-        name: 'Action #'
+        inputs:
+          condition:
+            sentence:
+              - lvalue: '{{event.payload.Tags}}'
+                op: Less or equals to
+                rvalue: "1"
+        steps:
+          - action: internal.ifTrueBranch
+            id: S2
+            name: If true branch
+            steps:
+              - action: slack.SendMessageV3
+                id: S5
+                name: Send Message
+                inputs:
+                  send_to: Channel
+          - action: internal.ifFalseBranch
+            id: S3
+            name: If false branch
