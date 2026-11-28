@@ -75,16 +75,23 @@ workflow:
           - action: internal.ifFalseBranch
             id: S3
             name: If false branch
+      - action: core.create_working_directory
+        id: S12
+        name: Create Working Directory
+        include_full_response: true
+        inputs:
+          working_directory: repository_folder
       - action: github.github_gitclone
         id: S10
         name: Clone
         inputs:
-          destination: repository_folder
+          destination: ""
           repo:
             value: https://github.com/jmeachum/test_terraform
             display_name: |-
               jmeachum/test_terraform
               https://github.com/jmeachum/test_terraform
+          working_directory: '{{get_file(''repository_folder'').identifier}}'
         connections:
           github: my_github_connection
       - action: core.terraform
@@ -92,8 +99,9 @@ workflow:
         name: Run Terraform CLI Script
         inputs:
           Command: |-
-            cd repository_folder
+            cd test_terraform
             terraform init
           Version: 1.15.5
+          working_directory: '{{get_file(''repository_folder'').identifier}}'
         connections:
           aws: pluralsight
