@@ -17,4 +17,12 @@ workflow:
         id: S2
         name: Run Bash Script
         inputs:
-          code: echo {{}}nn
+          code: echo "Hello {{inputs.Name}}"
+      - action: core.pythonV2
+        id: S4
+        name: Print hello world using Python
+        inputs:
+          cli_version: 3.13.9
+          code: |-
+            print("hello " + context.inputs.Name)
+            print(context.steps.S2.output)
