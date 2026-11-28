@@ -103,32 +103,57 @@ workflow:
           Command: |-
             cd test_terraform
             terraform init
-          Version: 1.15.5
-          working_directory: '{{get_file(''repository_folder'').identifier}}'
-        connections:
-          aws: pluralsight
-      - action: core.terraform
-        id: S13
-        name: Run Terraform CLI Script
-        include_full_response: true
-        inputs:
-          Command: |-
-            env | cut -d= -f1 | sort
-            echo $TERRAFORM_USER
-          Version: 1.15.5
+          Version: 1.2.8
           working_directory: '{{get_file(''repository_folder'').identifier}}'
         connections:
           aws: pluralsight
       - action: core.aws
         id: S14
-        name: Run AWS CLI Script
+        name: Step to add AWS Creds
+        inputs:
+          Command: |
+            aws configure export-credentials --format env-no-export > aws.env
+            ls -la aws.env && grep -c '^AWS_' aws.env
+          cli_version: 2.23.11
+          working_directory: '{{get_file("repository_folder").identifier}}'
+        connections:
+          aws: pluralsight
+      - action: core.terraform
+        id: S13
+        name: Run Terraform Plan
         include_full_response: true
         inputs:
           Command: |-
-            env | cut -d= -f1 | sort
-            ls
-            aws s3api put-object --bucket s3-bucket-with-versioning-enabled --key plan/out.txt --body ./out.txt
+            set -a; . ./aws.env; set +a
+            cd test_terraform
+            terraform plan -var="instance_type={{inputs.instance_type}}" --out=../out.txt > /dev/null
+            terraform show -json ../out.txt
+          Version: 1.2.8
+          working_directory: '{{get_file(''repository_folder'').identifier}}'
+        connections:
+          aws: pluralsight
+      - action: core.aws
+        id: S15
+        name: Run AWS CLI Script
+        inputs:
+          Command: aws s3api put-object --bucket s3-bucket-with-versioning-enabled --key plan/out.txt --body ./out.txt
           cli_version: 2.23.11
           working_directory: '{{get_file(''repository_folder'').identifier}}'
         connections:
           aws: pluralsight
+      - action: internal.ifCondition
+        id: S16
+        name: If Step
+        inputs:
+          condition:
+            sentence:
+              - lvalue: '{{any(steps.S13.output.resource_changes, {''create'' in #.change.actions})}}'
+                op: Equals
+                rvalue: "false"
+        steps:
+          - action: internal.ifTrueBranch
+            id: S17
+            name: If true branch
+          - action: internal.ifFalseBranch
+            id: S18
+            name: If false branch
