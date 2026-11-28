@@ -28,6 +28,14 @@ workflow:
               - action: slack.SendMessageV3
                 id: S5
                 name: Send Message
+                include_full_response: true
+                retry: true
+                max_retries: 3
+                retry_status_codes:
+                  - 400-499
+                  - 500-599
+                interval_type: exponential
+                selected_mock_output_state: completed
                 inputs:
                   Channel: '#random'
                   Content: |
