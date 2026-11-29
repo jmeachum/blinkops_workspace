@@ -121,8 +121,6 @@ workflow:
       - action: core.terraform
         id: S13
         name: Run Terraform Plan
-        include_full_response: true
-        mock_output_enabled: true
         selected_mock_output_state: completed
         inputs:
           Command: |-
