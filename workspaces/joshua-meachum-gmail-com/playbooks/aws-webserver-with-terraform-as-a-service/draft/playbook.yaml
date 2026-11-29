@@ -142,7 +142,7 @@ workflow:
         id: S15
         name: Run AWS CLI Script
         inputs:
-          Command: aws s3api put-object --bucket s3-bucket-with-versioning-enabled --key plan/out.txt --body ./out.txt
+          Command: aws s3api put-object --bucket s3-bucket-with-versioning-enabled --key ../out.txt --body ./out.txt
           cli_version: 2.23.11
           working_directory: '{{get_file(''repository_folder'').identifier}}'
         connections:
