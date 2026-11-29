@@ -132,6 +132,11 @@ workflow:
           working_directory: '{{get_file(''repository_folder'').identifier}}'
         connections:
           aws: pluralsight
+        output_transform:
+          type: core.jq
+          code: -r '[.resource_changes[].change.actions[] | select(. == "delete")] | length > 0'
+          active: true
+        output_transform_copilot_prompt: look in resource_changes each item has change.actions which is a list, I want to test if any have delete
       - action: core.aws
         id: S15
         name: Run AWS CLI Script
@@ -147,13 +152,62 @@ workflow:
         inputs:
           condition:
             sentence:
-              - lvalue: '{{any(steps.S13.output.resource_changes, {''create'' in #.change.actions})}}'
+              - lvalue: '{{steps.S13.output}}'
                 op: Equals
-                rvalue: "false"
+                rvalue: "true"
         steps:
           - action: internal.ifTrueBranch
             id: S17
             name: If true branch
+            steps:
+              - action: system.AskQuestionViaSlack
+                id: S19
+                name: Ask a question via Slack
+                inputs:
+                  Answers: Yes,No
+                  Question: 'Apply the following changes: test'
+                  To: '#random'
+                  add_free_text_answer: false
+                  include_message_info: true
+                  include_user_info: true
+                  leave_blocks: true
+                  response_message: Thanks for answering the question
+                connections:
+                  slack: my_slack_connection
+              - action: internal.ifCondition
+                id: S20
+                inputs:
+                  condition:
+                    sentence:
+                      - lvalue: '{{steps.S19.output.status}}'
+                        op: Equals
+                        rvalue: "No"
+                steps:
+                  - action: internal.ifTrueBranch
+                    id: S21
+                    name: If true branch
+                    steps:
+                      - action: internal.EndRun
+                        id: S23
+                        inputs:
+                          Status: Completed
+                  - action: internal.ifFalseBranch
+                    id: S22
+                    name: If false branch
+                    steps:
+                      - action: core.terraform
+                        id: S24
+                        name: Run Terraform CLI Script
+                        inputs:
+                          Command: |-
+                            set -a; . ./aws.env; set +a
+                            cd test_terraform
+                            terraform apply "../out.txt"
+                            terraform output -json
+                          Version: 1.2.8
+                          working_directory: '{{get_file(''repository_folder'').identifier}}'
+                        connections:
+                          aws: pluralsight
           - action: internal.ifFalseBranch
             id: S18
             name: If false branch
