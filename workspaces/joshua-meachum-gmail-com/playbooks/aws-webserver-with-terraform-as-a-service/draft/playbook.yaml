@@ -160,6 +160,9 @@ workflow:
             id: S17
             name: If true branch
             steps:
+              - action: system.AskQuestionViaEmailV2
+                id: S26
+                name: Ask a question via email
               - action: system.AskQuestionViaSlack
                 id: S19
                 name: Ask a question via Slack
