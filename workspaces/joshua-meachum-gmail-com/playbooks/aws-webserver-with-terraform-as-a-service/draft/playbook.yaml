@@ -121,7 +121,6 @@ workflow:
       - action: core.terraform
         id: S13
         name: Run Terraform Plan
-        mock_output_enabled: true
         selected_mock_output_state: completed
         inputs:
           Command: |-
@@ -163,9 +162,15 @@ workflow:
               - action: system.AskQuestionViaEmailV2
                 id: S26
                 name: Ask a question via email
+                inputs:
+                  Answers: Yes,No
+                  Question: <p class="BlinksTheme__paragraph"><span >Approve changes:</span><br><span>{{prettify_json(steps.S13.original_output.resource_changes)}}</span><span > </span></p>
+                  Subject: Review Terraform Changes
+                  To: joshua.meachum@gmail.com
               - action: system.AskQuestionViaSlack
                 id: S19
                 name: Ask a question via Slack
+                when: "false"
                 inputs:
                   Answers: Yes,No
                   Question: 'Apply the following changes: {{str(steps.S13.original_output.resource_changes)}}'
