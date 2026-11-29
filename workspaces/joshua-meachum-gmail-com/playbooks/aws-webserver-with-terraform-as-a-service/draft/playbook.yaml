@@ -121,6 +121,7 @@ workflow:
       - action: core.terraform
         id: S13
         name: Run Terraform Plan
+        mock_output_enabled: true
         selected_mock_output_state: completed
         inputs:
           Command: |-
@@ -164,7 +165,7 @@ workflow:
                 name: Ask a question via Slack
                 inputs:
                   Answers: Yes,No
-                  Question: 'Apply the following changes: test'
+                  Question: 'Apply the following changes: {{str(steps.S13.original_output.resource_changes)}}'
                   To: '#random'
                   add_free_text_answer: false
                   include_message_info: true
@@ -201,8 +202,9 @@ workflow:
                           Command: |-
                             set -a; . ./aws.env; set +a
                             cd test_terraform
-                            terraform apply "../out.txt"
-                            terraform output -json
+                            ls
+                            #terraform apply "../out.txt"
+                            #terraform output -json
                           Version: 1.2.8
                           working_directory: '{{get_file(''repository_folder'').identifier}}'
                         connections:
