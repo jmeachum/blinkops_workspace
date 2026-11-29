@@ -122,6 +122,8 @@ workflow:
         id: S13
         name: Run Terraform Plan
         include_full_response: true
+        mock_output_enabled: true
+        selected_mock_output_state: completed
         inputs:
           Command: |-
             set -a; . ./aws.env; set +a
@@ -136,7 +138,6 @@ workflow:
           type: core.jq
           code: -r '[.resource_changes[].change.actions[] | select(. == "delete")] | length > 0'
           active: true
-        output_transform_copilot_prompt: look in resource_changes each item has change.actions which is a list, I want to test if any have delete
       - action: core.aws
         id: S15
         name: Run AWS CLI Script
