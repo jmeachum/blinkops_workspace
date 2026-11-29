@@ -21,8 +21,30 @@
     "used_tables": [],
     "version_id": 10
   },
-  "has_published_version": false,
+  "has_published_version": true,
   "id": "31f72f25-2817-401e-9052-957d4c820517",
   "name": "AWS webserver with Terraform as a service",
+  "public": {
+    "active": false,
+    "automation_type": "on_demand",
+    "created_at": 1795991173639,
+    "created_by": "joshua.meachum@gmail.com",
+    "name": "AWS webserver with Terraform as a service",
+    "pack_id": "14f7e7c1-e937-46e7-acd0-911e04d24dc4",
+    "runner": "",
+    "source": "",
+    "state": "signed",
+    "tags": [],
+    "updated_at": 1795991173639,
+    "used_connections": [
+      "my_github_connection",
+      "my_slack_connection",
+      "pluralsight"
+    ],
+    "used_global_variables": [],
+    "used_subflows": [],
+    "used_tables": [],
+    "version_id": 1
+  },
   "workspace_id": "2f31d9a5-5a46-4906-bf5c-66ff6b1c9ded"
 }
