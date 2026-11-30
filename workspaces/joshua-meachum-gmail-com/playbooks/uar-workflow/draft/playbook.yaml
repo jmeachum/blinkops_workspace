@@ -233,4 +233,4 @@ workflow:
         id: S29
         name: Print
         inputs:
-          text: "Keep: {{variables.manager_perms_keep}}\n\nRevoke: \n{{variables.manager_perms_revoke}}\n"
+          text: "User Identity: {{inputs.user_name}}\n\nKeep: \n{{variables.manager_perms_keep}}\n\nRevoke: \n{{variables.manager_perms_revoke}}\n"
