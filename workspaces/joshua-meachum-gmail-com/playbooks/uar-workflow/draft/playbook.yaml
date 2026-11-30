@@ -158,6 +158,32 @@ workflow:
                   name: user_no_response
           - action: internal.switchCaseDefaultLabel
             id: S15
+      - action: core.pythonV2
+        id: S23
+        name: Run Python
+        inputs:
+          cli_version: 3.13.9
+          code: |
+            import json
+
+            perms_to_keep = context.variables.user_perms_keep or []
+            perms_to_revoke = context.variables.user_perms_revoke or []
+            perms_no_response = context.variables.user_no_response or []
+
+            # Add user_response key to each permission item
+            for perm in perms_to_keep:
+                perm['user_response'] = 'keep'
+
+            for perm in perms_to_revoke:
+                perm['user_response'] = 'revoke'
+
+            for perm in perms_no_response:
+                perm['user_response'] = 'no_response'
+
+            # Combine all permissions into a single list
+            all_permissions = perms_to_keep + perms_to_revoke + perms_no_response
+
+            print(json.dumps(all_permissions))
       - action: internal.for
         id: S21
         inputs:
