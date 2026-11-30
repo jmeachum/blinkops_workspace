@@ -121,8 +121,6 @@ workflow:
       - action: core.terraform
         id: S13
         name: Run Terraform Plan
-        include_full_response: true
-        mock_output_enabled: true
         selected_mock_output_state: completed
         inputs:
           Command: |-
@@ -155,60 +153,78 @@ workflow:
             sentence:
               - lvalue: '{{steps.S13.output}}'
                 op: Equals
-                rvalue: "true"
+                rvalue: "false"
         steps:
           - action: internal.ifTrueBranch
             id: S17
             name: If true branch
             steps:
-              - action: system.AskQuestionViaSlack
-                id: S19
-                name: Ask a question via Slack
+              - action: internal.SetVariables
+                id: S32
+                name: Set Variables
                 inputs:
-                  Answers: Yes,No
-                  Question: 'Apply the following changes: test'
-                  To: '#random'
-                  add_free_text_answer: false
-                  include_message_info: true
-                  include_user_info: true
-                  leave_blocks: true
-                  response_message: Thanks for answering the question
-                connections:
-                  slack: my_slack_connection
-              - action: internal.ifCondition
-                id: S20
+                  Variables:
+                    - Name: Keep
+                      Type: List
+                      Value: ""
+                    - Name: Remove
+                      Type: List
+                      Value: ""
+              - action: internal.for
+                id: S27
                 inputs:
-                  condition:
-                    sentence:
-                      - lvalue: '{{steps.S19.output.status}}'
-                        op: Equals
-                        rvalue: "No"
+                  items: '{{steps.S13.original_output.resource_changes}}'
+                  run_from_index: "0"
+                  run_until_index: "2"
                 steps:
-                  - action: internal.ifTrueBranch
-                    id: S21
-                    name: If true branch
+                  - action: system.AskQuestionViaEmailV2
+                    id: S26
+                    name: Ask a question via email
+                    inputs:
+                      Answers: Keep,Remove
+                      Question: <p class="BlinksTheme__paragraph"><span >Approve change:</span><br><span>{{steps.S27.item}}</span><span > </span></p>
+                      Subject: Review Terraform Changes
+                      To: joshua.meachum@gmail.com
+                      default_timeout_response: Keep
+                  - action: internal.ifCondition
+                    id: S28
+                    inputs:
+                      condition:
+                        sentence:
+                          - lvalue: '{{steps.S26.output}}'
+                            op: Equals
+                            rvalue: Keep
                     steps:
-                      - action: internal.EndRun
-                        id: S23
-                        inputs:
-                          Status: Completed
-                  - action: internal.ifFalseBranch
-                    id: S22
-                    name: If false branch
-                    steps:
-                      - action: core.terraform
-                        id: S24
-                        name: Run Terraform CLI Script
-                        inputs:
-                          Command: |-
-                            set -a; . ./aws.env; set +a
-                            cd test_terraform
-                            terraform apply "../out.txt"
-                            terraform output -json
-                          Version: 1.2.8
-                          working_directory: '{{get_file(''repository_folder'').identifier}}'
-                        connections:
-                          aws: pluralsight
+                      - action: internal.ifTrueBranch
+                        id: S29
+                        name: If true branch
+                        steps:
+                          - action: internal.append_list
+                            id: S31
+                            name: Append To List Variable
+                            inputs:
+                              item: '{{steps.S27.item}}'
+                              name: Keep
+                      - action: internal.ifFalseBranch
+                        id: S30
+                        name: If false branch
+                        steps:
+                          - action: internal.append_list
+                            id: S33
+                            name: Append To List Variable
+                            inputs:
+                              item: '{{steps.S27.item}}'
+                              name: Remove
+              - action: internal.print
+                id: S35
+                name: Print
+                inputs:
+                  text: |-
+                    Keep:
+                    {{variables.Keep}}
+
+                    Remove:
+                    {{variables.Remove}}
           - action: internal.ifFalseBranch
             id: S18
             name: If false branch
