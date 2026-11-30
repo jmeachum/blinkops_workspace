@@ -83,7 +83,7 @@ workflow:
           working_directory: repository_folder
       - action: github.github_gitclone
         id: S10
-        name: Clone
+        name: Clone Terraform Repo
         include_full_response: true
         inputs:
           destination: ""
@@ -97,7 +97,7 @@ workflow:
           github: my_github_connection
       - action: core.terraform
         id: S11
-        name: Run Terraform CLI Script
+        name: Terraform Init
         include_full_response: true
         inputs:
           Command: |-
@@ -109,7 +109,7 @@ workflow:
           aws: pluralsight
       - action: core.aws
         id: S14
-        name: Step to add AWS Creds
+        name: Add AWS Creds to env
         inputs:
           Command: |
             aws configure export-credentials --format env-no-export > aws.env
@@ -138,7 +138,7 @@ workflow:
           active: true
       - action: core.aws
         id: S15
-        name: Run AWS CLI Script
+        name: Push Plan to S3
         inputs:
           Command: aws s3api put-object --bucket s3-bucket-with-versioning-enabled --key plan/out.txt --body ./out.txt
           cli_version: 2.23.11
@@ -147,7 +147,7 @@ workflow:
           aws: pluralsight
       - action: internal.ifCondition
         id: S16
-        name: If Step
+        name: If Plan Deletes Items
         inputs:
           condition:
             sentence:
@@ -165,8 +165,23 @@ workflow:
                 inputs:
                   access_control: Anyone in this tenant
                   cta: Submit
+                  header: Review
                   wait_for_response: false
-                  web_form_flow: Single Step
+                  web_form_flow: New Interactive
+                  web_form_inputs:
+                    Item:
+                      allow_free_text: false
+                      display_name: ""
+                      free_text_regex: ""
+                      hidden: false
+                      index: 1
+                      locked: false
+                      name: Item
+                      options: []
+                      options_type: dynamic
+                      placeholder: ""
+                      required: false
+                      type: multi-select
                   with_logo: false
                   with_metadata: false
               - action: internal.SetVariables
