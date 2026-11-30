@@ -159,10 +159,23 @@ workflow:
             id: S17
             name: If true branch
             steps:
+              - action: internal.SetVariables
+                id: S32
+                name: Set Variables
+                inputs:
+                  Variables:
+                    - Name: Keep
+                      Type: List
+                      Value: ""
+                    - Name: Remove
+                      Type: List
+                      Value: ""
               - action: internal.for
                 id: S27
                 inputs:
                   items: '{{steps.S13.original_output.resource_changes}}'
+                  run_from_index: "0"
+                  run_until_index: "4"
                 steps:
                   - action: system.AskQuestionViaEmailV2
                     id: S26
@@ -186,32 +199,29 @@ workflow:
                         id: S29
                         name: If true branch
                         steps:
-                          - action: internal.SetVariables
+                          - action: internal.append_list
                             id: S31
-                            name: Set Variables
+                            name: Append To List Variable
                             inputs:
-                              Variables:
-                                - Name: Keep
-                                  Type: List
-                                  Value: '{{steps.S27.item}}'
+                              item: '{{steps.S27.item}}'
+                              name: Keep
                       - action: internal.ifFalseBranch
                         id: S30
                         name: If false branch
-              - action: system.AskQuestionViaSlack
-                id: S19
-                name: Ask a question via Slack
-                when: "false"
+                        steps:
+                          - action: internal.append_list
+                            id: S33
+                            name: Append To List Variable
+                            inputs:
+                              item: '{{steps.S27.item}}'
+                              name: Remove
+              - action: internal.print
+                id: S35
+                name: Print
                 inputs:
-                  Answers: Yes,No
-                  Question: 'Apply the following changes: {{str(steps.S13.original_output.resource_changes)}}'
-                  To: '#random'
-                  add_free_text_answer: false
-                  include_message_info: true
-                  include_user_info: true
-                  leave_blocks: true
-                  response_message: Thanks for answering the question
-                connections:
-                  slack: my_slack_connection
+                  text: |-
+                    Keep:
+                    {{variables.Keep}}
               - action: internal.ifCondition
                 id: S20
                 inputs:
