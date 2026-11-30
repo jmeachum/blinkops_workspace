@@ -423,7 +423,7 @@
   "automation_type": "on_demand",
   "branch": "draft",
   "branched_from": 0,
-  "created_at": 1795996032487,
+  "created_at": 1795997710837,
   "created_by": "joshua.meachum@gmail.com",
   "custom_timeout": 0,
   "deleted": null,
@@ -488,8 +488,8 @@
   },
   "pack_id": "14f7e7c1-e937-46e7-acd0-911e04d24dc4",
   "playbook_to_run_on_error": "",
-  "playbook_version_generation_id": 13,
-  "playbook_version_id": "ff3b0492-2920-46af-b059-822d77b49568",
+  "playbook_version_generation_id": 4,
+  "playbook_version_id": "e61cda3a-425b-4636-9631-037fc0be336d",
   "runner": "",
   "show_description_on_canvas": false,
   "source": "autosave",
@@ -497,7 +497,7 @@
   "step_transition_limit": 0,
   "tags": [],
   "tenant_id": "60467ecc-46e0-4afc-a37c-ad7573a62758",
-  "updated_at": 1795996661070,
+  "updated_at": 1795998487612,
   "updated_by": "joshua.meachum@gmail.com",
   "used_connections": [
     "my_slack_connection",
@@ -508,7 +508,7 @@
   "used_subflows": [],
   "used_tables": null,
   "version": "",
-  "version_id": 14,
+  "version_id": 15,
   "wizard_id": {
     "String": "",
     "Valid": false
