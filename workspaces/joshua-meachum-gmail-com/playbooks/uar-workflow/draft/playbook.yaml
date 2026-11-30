@@ -1,0 +1,44 @@
+name: UAR Workflow
+automation_type: on_demand
+desc: User Access Review workflow
+inputs:
+  aws_region:
+    default: us-east-1
+    index: 2
+    required: true
+    type: text
+  user_name:
+    index: 1
+    required: true
+    type: text
+steps: []
+workflow:
+  - section: Steps
+    steps:
+      - action: aws.IAM_GetUser
+        id: S6
+        name: IAM Get User
+        mock_output_enabled: true
+        selected_mock_output_state: completed
+        inputs:
+          UserName: '{{inputs.user_name}}'
+          awsRegion: '{{inputs.aws_region}}'
+          disableJSONAutoConvert: false
+      - action: aws.GetUserEffectivePermissions
+        id: S2
+        name: Get User Effective Permissions
+        mock_output_enabled: true
+        selected_mock_output_state: completed
+        inputs:
+          awsRegion: us-east-1
+          disableJSONAutoConvert: false
+          userName: '{{inputs.user_name}}'
+      - action: aws-sso.GetUser
+        id: S4
+        name: IAM Identity Center Get User
+        mock_output_enabled: true
+        selected_mock_output_state: completed
+        inputs:
+          user_id:
+            value: '{{steps.S6.output.GetUserResponse.GetUserResult.User.userId}}'
+            display_name: '{{steps.S6.output.GetUserResponse.GetUserResult.User.userId}}'
