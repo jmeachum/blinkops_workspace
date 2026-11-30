@@ -77,6 +77,15 @@ workflow:
             - Name: user_no_response
               Type: List
               Value: ""
+            - Name: manager_perms_keep
+              Type: List
+              Value: ""
+            - Name: manager_perms_revoke
+              Type: List
+              Value: ""
+            - Name: manager_no_response
+              Type: List
+              Value: ""
       - action: core.pythonV2
         id: S10
         name: Parse Permissions for Review
@@ -149,3 +158,14 @@ workflow:
                   name: user_no_response
           - action: internal.switchCaseDefaultLabel
             id: S15
+      - action: internal.for
+        id: S21
+        inputs:
+          items: '{{steps.S10.output}}'
+        steps:
+          - action: system.AskQuestionViaEmailV2
+            id: S22
+            name: Ask a question via email
+            inputs:
+              Subject: 'Access Review: '
+              To: '{{inputs.manager_override_email != nil && inputs.manager_override_email != "" ? inputs.manager_override_email : variables.manager_email}}'
