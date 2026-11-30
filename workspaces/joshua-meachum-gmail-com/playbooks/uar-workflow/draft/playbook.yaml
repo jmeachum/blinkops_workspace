@@ -190,13 +190,47 @@ workflow:
       - action: internal.for
         id: S21
         inputs:
-          items: '{{steps.S10.output}}'
+          items: '{{steps.S23.output}}'
         steps:
           - action: system.AskQuestionViaEmailV2
             id: S22
             name: Ask a question via email
             inputs:
               Answers: Keep,Revoke
-              Question: <p class="BlinksTheme__paragraph"><span >Revoke items</span></p>
+              Question: <p class="BlinksTheme__paragraph"><span >Review Access:</span><br><span>{{prettify_json(steps.S21.item)}}</span><span > </span><br><br><br><span >All permissions in this review:</span><br><span>{{prettify_json(steps.S23.output)}}</span><span > </span><br></p>
               Subject: 'Access Review: {{inputs.user_name}}'
               To: '{{inputs.manager_override_email != nil && inputs.manager_override_email != "" ? inputs.manager_override_email : variables.manager_email}}'
+          - action: internal.ifCondition
+            id: S24
+            inputs:
+              condition:
+                sentence:
+                  - lvalue: '{{steps.S22.output}}'
+                    op: Equals
+                    rvalue: Keep
+            steps:
+              - action: internal.ifTrueBranch
+                id: S25
+                name: If true branch
+                steps:
+                  - action: internal.append_list
+                    id: S27
+                    name: Append To List Variable
+                    inputs:
+                      item: '{{steps.S21.item}}'
+                      name: manager_perms_keep
+              - action: internal.ifFalseBranch
+                id: S26
+                name: If false branch
+                steps:
+                  - action: internal.append_list
+                    id: S28
+                    name: Append To List Variable
+                    inputs:
+                      item: '{{steps.S21.item}}'
+                      name: manager_perms_revoke
+      - action: internal.print
+        id: S29
+        name: Print
+        inputs:
+          text: "Keep: {{variables.manager_perms_keep}}\n\nRevoke: \n{{variables.manager_perms_revoke}}\n"
