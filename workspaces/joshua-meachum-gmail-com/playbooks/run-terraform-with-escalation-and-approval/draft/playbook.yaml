@@ -1,0 +1,152 @@
+name: Run Terraform with Escalation and Approval
+automation_type: on_demand
+desc: This Workflow takes a Terraform project repository hosted in GitHub, calculates the changes, and stores the plan from Terraform in an Amazon S3 bucket. Approval is requested in case of deletion of resources, and the plan is applied.
+inputs:
+  bucket_region:
+    display_name: S3 bucket region
+    index: 1
+    required: true
+    type: text
+  s3_bucket_plan:
+    display_name: S3 bucket name
+    index: 2
+    placeholder: S3 bucket name to save the Terraform plan.This bucket should have versioning enabled
+    required: true
+    type: text
+  terraform_project_repo_url:
+    display_name: Github url of the terraform project
+    index: 3
+    required: true
+    type: text
+outputs:
+  Result:
+    value: '{{steps.S12.output}}'
+    index: 1
+steps: []
+workflow:
+  - section: Steps
+    steps:
+      - id: S16
+        text: |
+          ## Run Terraform with Escalation and Approval
+          This Workflow takes a Terraform project repository hosted in GitHub, calculates the changes, and stores the plan from Terraform in an Amazon S3 bucket.
+          Approval is requested in case of deletion of resources, and the plan is applied.
+
+          ### Input Parameters
+          * `S3 bucket region`: AWS Region of the Amazon S3 bucket to save the terraform plan.
+          * `S3 bucket name`: S3 bucket name to save the Terraform plan.This bucket should have versioning enabled.
+          * `Github url of the terraform project`: The Github url of a valid terraform project.
+
+          ### Output Parameters
+          * `Result`: The Terraform JSON output.
+      - action: github.github_gitclone
+        id: S1
+        name: Clone
+        inputs:
+          destination: repository_folder
+          repo:
+            value: '{{inputs.terraform_project_repo}}'
+            display_name: '{{inputs.terraform_project_repo}}'
+      - action: core.terraform
+        id: S2
+        name: Install terraform provider
+        inputs:
+          Command: |2-
+              cd repository_folder
+              terraform init
+          Version: 1.15.5
+      - action: core.terraform
+        id: S3
+        name: Calculate plan
+        inputs:
+          Command: |-
+            cd repository_folder
+
+            terraform plan --out=../out.txt > /dev/null
+
+            terraform show -json ../out.txt
+          Version: 1.15.5
+      - action: core.aws
+        id: S4
+        name: Save plan to bucket
+        inputs:
+          Command: aws s3api put-object --bucket {{inputs.s3_bucket_plan}} --key plan/out.txt --body ./out.txt
+          Region: '{{inputs.bucket_region}}'
+          cli_version: 2.23.11
+      - action: internal.ifCondition
+        id: S5
+        name: If any resource delete action
+        inputs:
+          condition:
+            sentence:
+              - lvalue: '{{any(steps.S3.output.resource_changes, {''delete'' in #.change.actions})}}'
+                op: Equals
+                rvalue: "true"
+        steps:
+          - action: internal.ifTrueBranch
+            id: S15
+            steps:
+              - action: system.AskQuestionViaSlack
+                id: S6
+                name: Ask a question via Slack
+                inputs:
+                  Answers: Yes, No
+                  Question: 'Apply the following changes: {{filter(steps.S3.output.resource_changes, {''delete'' in #.change.actions})}}'
+                  To: random
+                  default_timeout_response: false
+                  include_message_info: false
+                  include_user_info: false
+                  leave_blocks: false
+                  response_message: Thanks for answering the question
+                  timeout: "15"
+              - action: internal.ifCondition
+                id: S7
+                name: If
+                inputs:
+                  condition:
+                    sentence:
+                      - lvalue: '{{steps.S6.output}}'
+                        op: Equals
+                        rvalue: false
+                steps:
+                  - action: internal.ifTrueBranch
+                    id: S13
+                    steps:
+                      - action: internal.AbortStep
+                        id: S8
+                        name: Abort Step
+                  - action: internal.ifFalseBranch
+                    id: S14
+                    steps:
+                      - action: core.aws
+                        id: S9
+                        name: Get plan from bucket
+                        inputs:
+                          Command: aws s3api get-object --bucket {{inputs.s3_bucket_plan}} --key plan/out.txt ./out.txt --version-id {{steps.S4.output.VersionId}}
+                          Region: '{{inputs.bucket_region}}'
+                          cli_version: 2.23.11
+                      - action: github.github_gitclone
+                        id: S10
+                        name: Clone
+                        continue_on_error: true
+                        inputs:
+                          destination: repository_folder
+                          repo:
+                            value: '{{inputs.terraform_project_repo_url}}'
+                            display_name: '{{inputs.terraform_project_repo_url}}'
+          - action: internal.ifFalseBranch
+            id: S17
+            name: If false branch
+      - action: core.terraform
+        id: S11
+        name: Apply with terraform
+        timeout: 1200
+        inputs:
+          Command: "cd repository_folder\nterraform apply \"../out.txt\" "
+          Version: 1.15.5
+      - action: core.terraform
+        id: S12
+        name: Get terraform json output
+        inputs:
+          Command: "cd repository_folder \nterraform output -json "
+          Version: 1.15.5
