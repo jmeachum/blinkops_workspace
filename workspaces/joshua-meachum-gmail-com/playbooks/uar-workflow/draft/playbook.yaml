@@ -97,8 +97,8 @@ workflow:
         name: Loop
         inputs:
           items: '{{steps.S10.output}}'
-          run_from_index: "0"
-          run_until_index: "1"
+          run_from_index: ""
+          run_until_index: ""
         steps:
           - action: system.AskQuestionViaEmailV2
             id: S11
