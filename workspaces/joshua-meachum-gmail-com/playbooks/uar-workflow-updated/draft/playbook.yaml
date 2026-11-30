@@ -40,6 +40,8 @@ workflow:
       - action: aws.IAM_GetUser
         id: S1
         name: Get IAM User Details
+        mock_output_enabled: true
+        selected_mock_output_state: completed
         inputs:
           UserName: '{{inputs.user_name}}'
           awsRegion: '{{inputs.aws_region}}'
@@ -47,6 +49,8 @@ workflow:
       - action: aws.GetUserEffectivePermissions
         id: S2
         name: Get User Effective Permissions
+        mock_output_enabled: true
+        selected_mock_output_state: completed
         inputs:
           awsRegion: '{{inputs.aws_region}}'
           disableJSONAutoConvert: false
@@ -54,6 +58,8 @@ workflow:
       - action: aws-sso.GetUser
         id: S3
         name: Get IAM Identity Center User
+        mock_output_enabled: true
+        selected_mock_output_state: completed
         inputs:
           user_id: '{{steps.S1.output.GetUserResponse.GetUserResult.User.UserId}}'
       - action: internal.SetVariables
