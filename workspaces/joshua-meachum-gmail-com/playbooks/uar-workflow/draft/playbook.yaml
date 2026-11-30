@@ -74,6 +74,9 @@ workflow:
             - Name: user_perms_revoke
               Type: List
               Value: ""
+            - Name: user_no_response
+              Type: List
+              Value: ""
       - action: core.pythonV2
         id: S10
         name: Parse Permissions for Review
@@ -92,7 +95,57 @@ workflow:
             inputs:
               Answers: Keep,Revoke
               Question: '<p class="BlinksTheme__paragraph"><span >Do you still need this access:</span><br><span>{{prettify_json(steps.S8.item)}}</span><br><br><span >All permissions in this review:</span><br><span>{{prettify_json(steps.S10.output)}}</span><br><br><span >Nothing is removed automatically. Please do not forward this email: it''s answer links act on your behalf.</span></p>'
-              Subject: 'Access Review: '
+              Subject: 'Access Review: {{steps.S8.item.type}}'
               To: '{{inputs.user_override_email != nil && inputs.user_override_email != "" ? inputs.user_override_email : variables.user_email}}'
               default_timeout_response: No Response
               timeout: 2880
+      - action: internal.switchCaseExpression
+        id: S12
+        inputs:
+          switch_expression_inputs:
+            expression: '{{steps.S11.status}}'
+        steps:
+          - action: internal.switchCaseLabel
+            id: S13
+            name: Keep
+            inputs:
+              case_label_inputs:
+                labels:
+                  - '{{steps.S11.status == Keep}}'
+            steps:
+              - action: internal.append_list
+                id: S18
+                name: Append To List Variable
+                inputs:
+                  item: '{{steps.S8.item}}'
+                  name: user_perms_keep
+          - action: internal.switchCaseLabel
+            id: S16
+            name: Revoke
+            inputs:
+              case_label_inputs:
+                labels:
+                  - '{{steps.S11.status == Revoke}}'
+            steps:
+              - action: internal.append_list
+                id: S19
+                name: Append To List Variable
+                inputs:
+                  item: '{{steps.S8.item}}'
+                  name: user_perms_revoke
+          - action: internal.switchCaseLabel
+            id: S17
+            name: No Response
+            inputs:
+              case_label_inputs:
+                labels:
+                  - '{{steps.S11.status == No Response}}'
+            steps:
+              - action: internal.append_list
+                id: S20
+                name: Append To List Variable
+                inputs:
+                  item: '{{steps.S8.item}}'
+                  name: user_no_response
+          - action: internal.switchCaseDefaultLabel
+            id: S15
