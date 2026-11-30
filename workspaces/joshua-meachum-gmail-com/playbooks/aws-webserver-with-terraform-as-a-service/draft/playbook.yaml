@@ -159,6 +159,16 @@ workflow:
             id: S17
             name: If true branch
             steps:
+              - action: internal.new_interactive_web_form
+                id: S37
+                name: New Web Form
+                inputs:
+                  access_control: Anyone in this tenant
+                  cta: Submit
+                  wait_for_response: false
+                  web_form_flow: Single Step
+                  with_logo: false
+                  with_metadata: false
               - action: internal.SetVariables
                 id: S32
                 name: Set Variables
