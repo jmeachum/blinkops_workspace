@@ -205,9 +205,6 @@ workflow:
                             inputs:
                               item: '{{steps.S27.item}}'
                               name: Keep
-                          - action: empty_action
-                            id: S36
-                            name: 'Action #'
                       - action: internal.ifFalseBranch
                         id: S30
                         name: If false branch
