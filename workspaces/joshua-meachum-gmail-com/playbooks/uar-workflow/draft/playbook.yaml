@@ -167,5 +167,5 @@ workflow:
             id: S22
             name: Ask a question via email
             inputs:
-              Subject: 'Access Review: '
+              Subject: 'Access Review: {{inputs.user_name}}'
               To: '{{inputs.manager_override_email != nil && inputs.manager_override_email != "" ? inputs.manager_override_email : variables.manager_email}}'
