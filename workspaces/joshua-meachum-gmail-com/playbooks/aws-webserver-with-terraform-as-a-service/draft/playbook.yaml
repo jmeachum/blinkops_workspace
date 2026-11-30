@@ -169,21 +169,30 @@ workflow:
                   wait_for_response: false
                   web_form_flow: New Interactive
                   web_form_inputs:
-                    Item:
+                    Changes:
                       allow_free_text: false
+                      default: ""
                       display_name: ""
                       free_text_regex: ""
                       hidden: false
                       index: 1
                       locked: false
-                      name: Item
-                      options: []
-                      options_type: dynamic
+                      name: Changes
+                      options:
+                        - '{{steps.S13.original_output.resource_changes}}'
+                      options_type: static
                       placeholder: ""
                       required: false
                       type: multi-select
                   with_logo: false
                   with_metadata: false
+              - action: internal.new_dynamic_web_form
+                id: S39
+                name: New Web Form from JSON
+                inputs:
+                  access_control: Anyone in this tenant
+                  cta: Submit
+                  theme: Dark
               - action: internal.SetVariables
                 id: S32
                 name: Set Variables
