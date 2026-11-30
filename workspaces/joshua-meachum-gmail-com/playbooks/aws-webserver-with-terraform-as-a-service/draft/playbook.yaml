@@ -163,8 +163,8 @@ workflow:
                 id: S26
                 name: Ask a question via email
                 inputs:
-                  Answers: Yes,No
-                  Question: <p class="BlinksTheme__paragraph"><span >Approve changes:</span><br><span>{{prettify_json(steps.S13.original_output.resource_changes)}}</span><span > </span></p>
+                  Answers: '{{steps.S13.original_output.resource_changes}}'
+                  Question: <p class="BlinksTheme__paragraph"><span >Approve changes:</span><br></p>
                   Subject: Review Terraform Changes
                   To: joshua.meachum@gmail.com
               - action: system.AskQuestionViaSlack
