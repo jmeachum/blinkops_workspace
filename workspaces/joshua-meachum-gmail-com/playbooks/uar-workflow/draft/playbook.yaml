@@ -140,6 +140,9 @@ workflow:
           - action: internal.switchCaseExpression
             id: S12
             name: Process User Response
+            inputs:
+              switch_expression_inputs:
+                expression: '{{steps.S11.status}}'
             steps:
               - action: internal.switchCaseLabel
                 id: S13
