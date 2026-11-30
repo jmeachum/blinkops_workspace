@@ -62,3 +62,6 @@ workflow:
             - Name: user_displayName
               Type: String
               Value: '{{steps.S6.output.GetUserResponse.GetUserResult.User.displayName}}'
+      - action: internal.for
+        id: S8
+        name: Loop
