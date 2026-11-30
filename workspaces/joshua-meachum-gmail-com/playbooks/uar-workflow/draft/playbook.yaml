@@ -7,9 +7,15 @@ inputs:
     index: 2
     required: true
     type: text
+  manager_override_email:
+    index: 4
+    type: text
   user_name:
     index: 1
     required: true
+    type: text
+  user_override_email:
+    index: 3
     type: text
 steps: []
 workflow:
@@ -62,6 +68,12 @@ workflow:
             - Name: user_displayName
               Type: String
               Value: '{{steps.S6.output.GetUserResponse.GetUserResult.User.displayName}}'
+            - Name: user_perms_keep
+              Type: List
+              Value: ""
+            - Name: user_perms_revoke
+              Type: List
+              Value: ""
       - action: core.pythonV2
         id: S10
         name: Parse Permissions for Review
@@ -73,3 +85,14 @@ workflow:
         name: Loop
         inputs:
           items: '{{steps.S10.output}}'
+        steps:
+          - action: system.AskQuestionViaEmailV2
+            id: S11
+            name: Ask a question via email
+            inputs:
+              Answers: Keep,Revoke
+              Question: '<p class="BlinksTheme__paragraph"><span >Do you still need this access:</span><br><span>{{prettify_json(steps.S8.item)}}</span><br><br><span >All permissions in this review:</span><br><span>{{prettify_json(steps.S10.output)}}</span><br><br><span >Nothing is removed automatically. Please do not forward this email: it''s answer links act on your behalf.</span></p>'
+              Subject: 'Access Review: '
+              To: '{{inputs.user_override_email != nil && inputs.user_override_email != "" ? inputs.user_override_email : variables.user_email}}'
+              default_timeout_response: No Response
+              timeout: 2880
