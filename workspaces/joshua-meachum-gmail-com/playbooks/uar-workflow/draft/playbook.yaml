@@ -200,6 +200,7 @@ workflow:
               Question: <p class="BlinksTheme__paragraph"><span >Review Access:</span><br><span>{{prettify_json(steps.S21.item)}}</span><span > </span><br><br><br><span >All permissions in this review:</span><br><span>{{prettify_json(steps.S23.output)}}</span><span > </span><br></p>
               Subject: 'Access Review: {{inputs.user_name}}'
               To: '{{inputs.manager_override_email != nil && inputs.manager_override_email != "" ? inputs.manager_override_email : variables.manager_email}}'
+              default_timeout_response: Keep
           - action: internal.ifCondition
             id: S24
             inputs:
