@@ -175,7 +175,7 @@ workflow:
                 inputs:
                   items: '{{steps.S13.original_output.resource_changes}}'
                   run_from_index: "0"
-                  run_until_index: "4"
+                  run_until_index: "2"
                 steps:
                   - action: system.AskQuestionViaEmailV2
                     id: S26
@@ -222,41 +222,6 @@ workflow:
                   text: |-
                     Keep:
                     {{variables.Keep}}
-              - action: internal.ifCondition
-                id: S20
-                inputs:
-                  condition:
-                    sentence:
-                      - lvalue: '{{steps.S19.output.status}}'
-                        op: Equals
-                        rvalue: "No"
-                steps:
-                  - action: internal.ifTrueBranch
-                    id: S21
-                    name: If true branch
-                    steps:
-                      - action: internal.EndRun
-                        id: S23
-                        inputs:
-                          Status: Completed
-                  - action: internal.ifFalseBranch
-                    id: S22
-                    name: If false branch
-                    steps:
-                      - action: core.terraform
-                        id: S24
-                        name: Run Terraform CLI Script
-                        inputs:
-                          Command: |-
-                            set -a; . ./aws.env; set +a
-                            cd test_terraform
-                            ls
-                            #terraform apply "../out.txt"
-                            #terraform output -json
-                          Version: 1.2.8
-                          working_directory: '{{get_file(''repository_folder'').identifier}}'
-                        connections:
-                          aws: pluralsight
           - action: internal.ifFalseBranch
             id: S18
             name: If false branch
