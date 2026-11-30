@@ -15,8 +15,24 @@
     "used_tables": [],
     "version_id": 15
   },
-  "has_published_version": false,
+  "has_published_version": true,
   "id": "495c128b-86fc-4cb5-ad90-4408cd4bcd4b",
   "name": "UAR Workflow",
+  "public": {
+    "active": true,
+    "automation_type": "on_demand",
+    "created_at": 1796076387965,
+    "created_by": "joshua.meachum@gmail.com",
+    "name": "UAR Workflow",
+    "pack_id": "14f7e7c1-e937-46e7-acd0-911e04d24dc4",
+    "runner": "",
+    "source": "",
+    "tags": [],
+    "used_connections": [],
+    "used_global_variables": [],
+    "used_subflows": [],
+    "used_tables": [],
+    "version_id": 1
+  },
   "workspace_id": "2f31d9a5-5a46-4906-bf5c-66ff6b1c9ded"
 }
