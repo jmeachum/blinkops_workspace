@@ -159,14 +159,20 @@ workflow:
             id: S17
             name: If true branch
             steps:
-              - action: system.AskQuestionViaEmailV2
-                id: S26
-                name: Ask a question via email
+              - action: internal.for
+                id: S27
                 inputs:
-                  Answers: '{{steps.S13.original_output.resource_changes}}'
-                  Question: <p class="BlinksTheme__paragraph"><span >Approve changes:</span><br></p>
-                  Subject: Review Terraform Changes
-                  To: joshua.meachum@gmail.com
+                  items: '{{steps.S13.original_output.resource_changes}}'
+                steps:
+                  - action: system.AskQuestionViaEmailV2
+                    id: S26
+                    name: Ask a question via email
+                    inputs:
+                      Answers: Keep,Remove
+                      Question: <p class="BlinksTheme__paragraph"><span >Approve change:</span><br><span>{{steps.S27.item}}</span><span > </span></p>
+                      Subject: Review Terraform Changes
+                      To: joshua.meachum@gmail.com
+                      default_timeout_response: Keep
               - action: system.AskQuestionViaSlack
                 id: S19
                 name: Ask a question via Slack
