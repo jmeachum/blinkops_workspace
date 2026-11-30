@@ -42,3 +42,23 @@ workflow:
           user_id:
             value: '{{steps.S6.output.GetUserResponse.GetUserResult.User.userId}}'
             display_name: '{{steps.S6.output.GetUserResponse.GetUserResult.User.userId}}'
+      - action: internal.SetVariables
+        id: S7
+        name: Set Variables
+        inputs:
+          Variables:
+            - Name: user_email
+              Type: String
+              Value: '{{steps.S6.output.GetUserResponse.GetUserResult.User.email}}'
+            - Name: manager_email
+              Type: String
+              Value: '{{steps.S6.output.GetUserResponse.GetUserResult.User.manager.email}}'
+            - Name: user_title
+              Type: String
+              Value: '{{steps.S6.output.GetUserResponse.GetUserResult.User.title}}'
+            - Name: user_dept
+              Type: String
+              Value: '{{steps.S6.output.GetUserResponse.GetUserResult.User.department}}'
+            - Name: user_displayName
+              Type: String
+              Value: '{{steps.S6.output.GetUserResponse.GetUserResult.User.displayName}}'
