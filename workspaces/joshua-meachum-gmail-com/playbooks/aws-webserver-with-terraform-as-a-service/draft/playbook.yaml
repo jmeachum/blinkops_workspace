@@ -153,7 +153,7 @@ workflow:
             sentence:
               - lvalue: '{{steps.S13.output}}'
                 op: Equals
-                rvalue: "true"
+                rvalue: "false"
         steps:
           - action: internal.ifTrueBranch
             id: S17
@@ -222,6 +222,9 @@ workflow:
                   text: |-
                     Keep:
                     {{variables.Keep}}
+
+                    Remove:
+                    {{variables.Remove}}
           - action: internal.ifFalseBranch
             id: S18
             name: If false branch
