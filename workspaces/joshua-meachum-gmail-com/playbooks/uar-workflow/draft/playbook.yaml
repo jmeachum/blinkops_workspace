@@ -97,6 +97,8 @@ workflow:
         name: Loop
         inputs:
           items: '{{steps.S10.output}}'
+          run_from_index: "0"
+          run_until_index: "1"
         steps:
           - action: system.AskQuestionViaEmailV2
             id: S11
@@ -108,56 +110,57 @@ workflow:
               To: '{{inputs.user_override_email != nil && inputs.user_override_email != "" ? inputs.user_override_email : variables.user_email}}'
               default_timeout_response: No Response
               timeout: 2880
-      - action: internal.switchCaseExpression
-        id: S12
-        inputs:
-          switch_expression_inputs:
-            expression: '{{steps.S11.status}}'
-        steps:
-          - action: internal.switchCaseLabel
-            id: S13
-            name: Keep
+          - action: internal.switchCaseExpression
+            id: S12
+            name: Switch Case
             inputs:
-              case_label_inputs:
-                labels:
-                  - Keep
+              switch_expression_inputs:
+                expression: '{{steps.S11.output}}'
             steps:
-              - action: internal.append_list
-                id: S18
-                name: Append To List Variable
+              - action: internal.switchCaseLabel
+                id: S13
+                name: Keep
                 inputs:
-                  item: '{{steps.S8.item}}'
-                  name: user_perms_keep
-          - action: internal.switchCaseLabel
-            id: S16
-            name: Revoke
-            inputs:
-              case_label_inputs:
-                labels:
-                  - Revoke
-            steps:
-              - action: internal.append_list
-                id: S19
-                name: Append To List Variable
+                  case_label_inputs:
+                    labels:
+                      - Keep
+                steps:
+                  - action: internal.append_list
+                    id: S18
+                    name: Append To List Variable
+                    inputs:
+                      item: '{{steps.S8.item}}'
+                      name: user_perms_keep
+              - action: internal.switchCaseLabel
+                id: S16
+                name: Revoke
                 inputs:
-                  item: '{{steps.S8.item}}'
-                  name: user_perms_revoke
-          - action: internal.switchCaseLabel
-            id: S17
-            name: No Response
-            inputs:
-              case_label_inputs:
-                labels:
-                  - No Response
-            steps:
-              - action: internal.append_list
-                id: S20
-                name: Append To List Variable
+                  case_label_inputs:
+                    labels:
+                      - Revoke
+                steps:
+                  - action: internal.append_list
+                    id: S19
+                    name: Append To List Variable
+                    inputs:
+                      item: '{{steps.S8.item}}'
+                      name: user_perms_revoke
+              - action: internal.switchCaseLabel
+                id: S17
+                name: No Response
                 inputs:
-                  item: '{{steps.S8.item}}'
-                  name: user_no_response
-          - action: internal.switchCaseDefaultLabel
-            id: S15
+                  case_label_inputs:
+                    labels:
+                      - No Response
+                steps:
+                  - action: internal.append_list
+                    id: S20
+                    name: Append To List Variable
+                    inputs:
+                      item: '{{steps.S8.item}}'
+                      name: user_no_response
+              - action: internal.switchCaseDefaultLabel
+                id: S15
       - action: core.pythonV2
         id: S23
         name: Run Python
