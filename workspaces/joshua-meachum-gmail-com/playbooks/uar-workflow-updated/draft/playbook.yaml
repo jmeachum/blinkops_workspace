@@ -103,7 +103,7 @@ workflow:
         name: Parse and Categorize Permissions
         inputs:
           cli_version: 3.13.9
-          code: |
+          code: |-
             import json
             from datetime import datetime
 
@@ -113,12 +113,14 @@ workflow:
             review_items = []
             risk_keywords = ['admin', 'root', '*', 'iam:*', 'ec2:*', 's3:*', 'lambda:*', 'sts:assumerole']
 
-            # Process IAM attached policies
-            for policy in iam_perms.get('attached', []):
-                policy_name = policy.get('PolicyName', 'Unknown')
-                risk_level = 'HIGH' if any(kw in policy_name.lower() for kw in risk_keywords) else 'MEDIUM'
+            # Process IAM attached user policies
+            for policy in iam_perms.get('attachedUserPolicies', []) or []:
+                policy_name = policy.get('policyName', 'Unknown')
+                policy_arn = policy.get('arn', '')
+                over_privileged = policy.get('overPrivileged', False)
+                risk_level = 'HIGH' if over_privileged or any(kw in policy_name.lower() for kw in risk_keywords) else 'MEDIUM'
                 review_items.append({
-                    'id': f"iam_attached_{len(review_items)}",
+                    'id': policy_arn if policy_arn else f"iam_attached_{len(review_items)}",
                     'type': 'IAM Attached Policy',
                     'name': policy_name,
                     'source': 'Direct User Attachment',
@@ -129,11 +131,12 @@ workflow:
                 })
 
             # Process IAM inline policies
-            for policy in iam_perms.get('inline', []):
-                policy_name = policy.get('PolicyName', 'Unknown')
-                risk_level = 'HIGH' if any(kw in policy_name.lower() for kw in risk_keywords) else 'MEDIUM'
+            for policy in iam_perms.get('inlinePolicies', []) or []:
+                policy_name = policy.get('policyName', 'Unknown')
+                over_privileged = policy.get('overPrivileged', False)
+                risk_level = 'HIGH' if over_privileged or any(kw in policy_name.lower() for kw in risk_keywords) else 'MEDIUM'
                 review_items.append({
-                    'id': f"iam_inline_{len(review_items)}",
+                    'id': f"inline_policy_{policy_name}",
                     'type': 'IAM Inline Policy',
                     'name': policy_name,
                     'source': 'Inline Policy',
@@ -144,16 +147,38 @@ workflow:
                 })
 
             # Process IAM group policies
-            for group in iam_perms.get('group', []) or []:
-                group_name = group.get('GroupName', 'Unknown')
-                for policy in group.get('PolicyDocument', []):
-                    policy_name = policy.get('PolicyName', 'Unknown')
-                    risk_level = 'HIGH' if any(kw in policy_name.lower() for kw in risk_keywords) else 'MEDIUM'
+            for group in iam_perms.get('groups', []) or []:
+                group_name = group.get('groupName', 'Unknown')
+                group_arn = group.get('arn', '')
+                for policy in group.get('attachedPolicies', []) or []:
+                    policy_name = policy.get('policyName', 'Unknown')
+                    policy_arn = policy.get('arn', '')
+                    over_privileged = policy.get('overPrivileged', False)
+                    risk_level = 'HIGH' if over_privileged or any(kw in policy_name.lower() for kw in risk_keywords) else 'MEDIUM'
                     review_items.append({
-                        'id': f"iam_group_{len(review_items)}",
+                        'id': policy_arn if policy_arn else f"group_policy_{group_name}_{policy_name}",
                         'type': 'IAM Group Policy',
                         'name': policy_name,
                         'source': f'Group: {group_name}',
+                        'risk_level': risk_level,
+                        'user_decision': None,
+                        'manager_decision': None,
+                        'timestamp': datetime.now().isoformat()
+                    })
+
+            # Process AWS SSO permission sets
+            for account in sso_user.get('accounts', []) or []:
+                account_name = account.get('accountName', 'Unknown')
+                for perm_set in account.get('permissionSets', []) or []:
+                    perm_name = perm_set.get('name', 'Unknown')
+                    perm_arn = perm_set.get('arn', '')
+                    over_privileged = perm_set.get('overPrivileged', False)
+                    risk_level = 'HIGH' if over_privileged or any(kw in perm_name.lower() for kw in risk_keywords) else 'MEDIUM'
+                    review_items.append({
+                        'id': perm_arn if perm_arn else f"sso_permset_{account_name}_{perm_name}",
+                        'type': 'AWS SSO Permission Set',
+                        'name': perm_name,
+                        'source': f'Account: {account_name}',
                         'risk_level': risk_level,
                         'user_decision': None,
                         'manager_decision': None,
@@ -174,19 +199,7 @@ workflow:
         name: Send Consolidated User Review Email
         inputs:
           Answers: Approve All,Review Individual
-          Question: |
-            <p><strong>Access Review Required</strong></p>
-            <p>Dear {{variables.user_name_display}},</p>
-            <p>Please review your current access permissions below. For each permission, indicate whether you still need it.</p>
-            <p><strong>Your Permissions:</strong></p>
-            <p>{{prettify_json(steps.S6.output)}}</p>
-            <p><strong>Instructions:</strong></p>
-            <ul>
-              <li>HIGH RISK permissions are flagged for priority review</li>
-              <li>Select "Approve All" to keep all permissions, or "Review Individual" to specify each one</li>
-              <li>This review is required for compliance. No response will default to "No Response" status</li>
-            </ul>
-            <p>Review Period: {{variables.review_timestamp}}</p>
+          Question: '<p class="BlinksTheme__paragraph"><b><strong class="BlinksTheme__textBold" >Access Review Required</strong></b></p><p class="BlinksTheme__paragraph"><span >Dear </span><span>{{variables.user_name_display}}</span><span >,</span></p><p class="BlinksTheme__paragraph"><span >Please review your current access permissions below. For each permission, indicate whether you still need it.</span></p><p class="BlinksTheme__paragraph"><b><strong class="BlinksTheme__textBold" >Your Permissions:</strong></b></p><p class="BlinksTheme__paragraph"><span>{{variables.all_permissions}}</span></p><p class="BlinksTheme__paragraph"><b><strong class="BlinksTheme__textBold" >Instructions:</strong></b></p><ul class="BlinksTheme__ul"><li value="1" class="BlinksTheme__listItem"><span >HIGH RISK permissions are flagged for priority review</span></li><li value="2" class="BlinksTheme__listItem"><span >Select "Approve All" to keep all permissions, or "Review Individual" to specify each one</span></li><li value="3" class="BlinksTheme__listItem"><span >This review is required for compliance. No response will default to "No Response" status</span></li></ul><p class="BlinksTheme__paragraph"><span >Review Period: </span><span>{{variables.review_timestamp}}</span></p>'
           Subject: User Access Review - {{variables.user_name_display}} - {{date_format("2006-01-02", now())}}
           To: '{{variables.user_email}}'
           default_timeout_response: No Response
