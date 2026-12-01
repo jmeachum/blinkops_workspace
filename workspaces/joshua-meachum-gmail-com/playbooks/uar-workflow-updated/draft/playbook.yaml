@@ -386,6 +386,11 @@ workflow:
         inputs:
           cli_version: 3.13.9
           code: "import json\ndecisions = context.variables.manager_decisions or []\nconflicts = []\naudit_entries = []\n\nfor perm in decisions:\n    user_dec = perm.get('user_decision')\n    mgr_dec = perm.get('manager_decision')\n    \n    # Detect conflicts\n    if user_dec == 'Keep' and mgr_dec == 'Revoke':\n        conflicts.append({\n            'permission_id': perm.get('id'),\n            'permission_name': perm.get('name'),\n            'user_decision': user_dec,\n            'manager_decision': mgr_dec,\n            'risk_level': perm.get('risk_level'),\n            'requires_escalation': True\n        })\n    \n    # Create audit entry\n    audit_entries.append({\n        'permission_id': perm.get('id'),\n        'permission_name': perm.get('name'),\n        'type': perm.get('type'),\n        'user_decision': user_dec,\n        'manager_decision': mgr_dec,\n        'final_decision': mgr_dec,\n        'timestamp': context.metadata.start_time,\n        'execution_id': context.metadata.execution_id\n    })\n\nresult = {\n    'conflicts': conflicts,\n    'audit_log': audit_entries\n}\nprint(json.dumps(result))\n"
+      - action: internal.print
+        id: S44
+        name: Print
+        inputs:
+          text: '{{steps.S27.output}}'
       - action: internal.SetVariables
         id: S28
         name: Store Conflicts and Audit Log
@@ -397,13 +402,20 @@ workflow:
             - Name: audit_log
               Type: List
               Value: '{{steps.S27.output.audit_log == null || empty(steps.S27.output.audit_log) ? [] : steps.S27.output.audit_log}}'
+      - id: S46
+        text: When an empty list is assigned and then variable is referenced a "null" value is added into the list.
+      - action: internal.print
+        id: S45
+        name: Print
+        inputs:
+          text: '{{variables.conflicts}}'
       - action: internal.ifCondition
         id: S29
         name: Check if Conflicts Exist
         inputs:
           condition:
             sentence:
-              - lvalue: '{{len(variables.conflicts)}}'
+              - lvalue: '{{len(steps.S27.output.conflicts)}}'
                 op: Greater than
                 rvalue: "0"
         steps:
@@ -522,7 +534,7 @@ workflow:
             from datetime import datetime
 
             decisions = context.variables.manager_decisions or []
-            conflicts = context.variables.conflicts or []
+            conflicts = context.steps.S27.output.conflicts or []
             audit_log = context.variables.audit_log or []
 
             kept = [d for d in decisions if (d.get('final_decision') or d.get('manager_decision')) == 'Keep']
