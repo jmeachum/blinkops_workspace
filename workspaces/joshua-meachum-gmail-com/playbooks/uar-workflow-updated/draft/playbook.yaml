@@ -267,7 +267,7 @@ workflow:
                   cli_version: 3.13.9
                   code: |
                     import json
-                    perms = context.steps.S6.output
+                    perms = context.variables.all_permissions
                     for perm in perms:
                         perm['user_decision'] = 'Keep'
                         perm['user_decision_timestamp'] = context.metadata.start_time
