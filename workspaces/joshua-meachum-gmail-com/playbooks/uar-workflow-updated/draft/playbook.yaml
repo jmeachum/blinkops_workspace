@@ -37,8 +37,6 @@ steps: []
 workflow:
   - section: Steps
     steps:
-      - id: S43
-        text: Next test will be user individual review and manager individual review.
       - action: aws.IAM_GetUser
         id: S1
         name: Get IAM User Details
