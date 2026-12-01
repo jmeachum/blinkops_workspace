@@ -1,6 +1,6 @@
-name: UAR Workflow - Optimized
+name: UAR Workflow copy
 automation_type: on_demand
-desc: Optimized User Access Review workflow with consolidated emails, conflict resolution, audit logging, and actual permission revocation
+desc: User Access Review workflow
 inputs:
   aws_region:
     default: us-east-1
