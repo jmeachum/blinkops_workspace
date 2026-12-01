@@ -2,18 +2,18 @@
   "draft": {
     "active": false,
     "automation_type": "on_demand",
-    "created_at": 1796147002435,
+    "created_at": 1796147087719,
     "created_by": "joshua.meachum@gmail.com",
     "name": "UAR Workflow - Updated",
     "pack_id": "14f7e7c1-e937-46e7-acd0-911e04d24dc4",
     "runner": "",
-    "source": "metadata",
+    "source": "autosave",
     "tags": [],
     "used_connections": [],
     "used_global_variables": [],
     "used_subflows": [],
     "used_tables": [],
-    "version_id": 5
+    "version_id": 6
   },
   "has_published_version": true,
   "id": "78f1875e-4639-48ba-a241-3897e067221c",
