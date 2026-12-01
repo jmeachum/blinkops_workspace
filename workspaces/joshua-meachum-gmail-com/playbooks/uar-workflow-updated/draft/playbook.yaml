@@ -76,10 +76,10 @@ workflow:
               Value: '{{inputs.user_override_email != "" ? inputs.user_override_email : steps.S3.output.emails[0].value}}'
             - Name: manager_email
               Type: String
-              Value: '{{inputs.manager_override_email}}'
+              Value: '{{inputs.manager_override_email inputs.manager_override_email != "" ? inputs.manager_override_email : steps.S1.output.GetUserResponse.GetUserResult.User.manager.email}}'
             - Name: user_name_display
               Type: String
-              Value: '{{steps.S1.output.GetUserResponse.GetUserResult.User.UserName}}'
+              Value: '{{steps.S1.output.GetUserResponse.GetUserResult.User.displayName}}'
             - Name: review_timestamp
               Type: String
               Value: '{{now()}}'
