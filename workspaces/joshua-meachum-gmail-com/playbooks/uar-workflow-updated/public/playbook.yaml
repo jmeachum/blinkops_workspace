@@ -37,8 +37,6 @@ steps: []
 workflow:
   - section: Steps
     steps:
-      - id: S43
-        text: Mock data needs to be added back in and tested.
       - action: aws.IAM_GetUser
         id: S1
         name: Get IAM User Details
@@ -197,6 +195,8 @@ workflow:
       - action: system.AskQuestionViaEmailV2
         id: S7
         name: Send Consolidated User Review Email
+        mock_output_enabled: true
+        selected_mock_output_state: completed
         inputs:
           Answers: Approve All,Review Individual
           Question: '<p class="BlinksTheme__paragraph"><b><strong class="BlinksTheme__textBold" >Access Review Required</strong></b></p><p class="BlinksTheme__paragraph"><span >Dear </span><span>{{variables.user_name_display}}</span><span >,</span></p><p class="BlinksTheme__paragraph"><span >Please review your current access permissions below. For each permission, indicate whether you still need it.</span></p><p class="BlinksTheme__paragraph"><b><strong class="BlinksTheme__textBold" >Your Permissions:</strong></b></p><p class="BlinksTheme__paragraph"><span>{{variables.all_permissions}}</span></p><p class="BlinksTheme__paragraph"><b><strong class="BlinksTheme__textBold" >Instructions:</strong></b></p><ul class="BlinksTheme__ul"><li value="1" class="BlinksTheme__listItem"><span >HIGH RISK permissions are flagged for priority review</span></li><li value="2" class="BlinksTheme__listItem"><span >Select "Approve All" to keep all permissions, or "Review Individual" to specify each one</span></li><li value="3" class="BlinksTheme__listItem"><span >This review is required for compliance. No response will default to "No Response" status</span></li></ul><p class="BlinksTheme__paragraph"><span >Review Period: </span><span>{{variables.review_timestamp}}</span></p>'
@@ -221,7 +221,7 @@ workflow:
                 id: S10
                 name: Loop Through Permissions for Individual Review
                 inputs:
-                  items: '{{steps.S6.output}}'
+                  items: '{{variables.all_permissions}}'
                 steps:
                   - action: system.AskQuestionViaEmailV2
                     id: S11
