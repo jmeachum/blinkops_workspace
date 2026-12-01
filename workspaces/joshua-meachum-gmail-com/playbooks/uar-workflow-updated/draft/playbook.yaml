@@ -76,7 +76,7 @@ workflow:
               Value: '{{inputs.user_override_email != "" ? inputs.user_override_email : steps.S3.output.emails[0].value}}'
             - Name: manager_email
               Type: String
-              Value: '{{inputs.manager_override_email inputs.manager_override_email != "" ? inputs.manager_override_email : steps.S1.output.GetUserResponse.GetUserResult.User.manager.email}}'
+              Value: '{{inputs.manager_override_email != "" ? inputs.manager_override_email : steps.S1.output.GetUserResponse.GetUserResult.User.manager.email}}'
             - Name: user_name_display
               Type: String
               Value: '{{steps.S1.output.GetUserResponse.GetUserResult.User.displayName}}'
@@ -393,10 +393,10 @@ workflow:
           Variables:
             - Name: conflicts
               Type: List
-              Value: '{{steps.S27.output.conflicts}}'
+              Value: '{{steps.S27.output.conflicts == null || empty(steps.S27.output.conflicts) ? [] : steps.S27.output.conflicts}}'
             - Name: audit_log
               Type: List
-              Value: '{{steps.S27.output.audit_log}}'
+              Value: '{{steps.S27.output.audit_log == null || empty(steps.S27.output.audit_log) ? [] : steps.S27.output.audit_log}}'
       - action: internal.ifCondition
         id: S29
         name: Check if Conflicts Exist
@@ -426,7 +426,7 @@ workflow:
                       <li>Please review and provide final decision</li>
                     </ul>
                   Subject: ESCALATION REQUIRED - Access Review Conflicts for {{variables.user_name_display}}
-                  To: '{{variables.escalation_email}}'
+                  To: '{{inputs.escalation_email}}'
                   default_timeout_response: Keep
                   timeout: 1440
               - action: core.pythonV2
