@@ -38,7 +38,7 @@ workflow:
   - section: Steps
     steps:
       - id: S43
-        text: Mock data needs to be added back in and tested.
+        text: Next test will be user individual review and manager accept.
       - action: aws.IAM_GetUser
         id: S1
         name: Get IAM User Details
