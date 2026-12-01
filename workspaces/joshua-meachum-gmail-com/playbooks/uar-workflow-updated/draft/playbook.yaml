@@ -63,7 +63,9 @@ workflow:
         mock_output_enabled: true
         selected_mock_output_state: completed
         inputs:
-          user_id: '{{steps.S1.output.GetUserResponse.GetUserResult.User.UserId}}'
+          user_id:
+            value: '{{steps.S1.output.GetUserResponse.GetUserResult.User.UserId}}'
+            display_name: '{{steps.S1.output.GetUserResponse.GetUserResult.User.UserId}}'
       - action: internal.SetVariables
         id: S4
         name: Initialize Variables
