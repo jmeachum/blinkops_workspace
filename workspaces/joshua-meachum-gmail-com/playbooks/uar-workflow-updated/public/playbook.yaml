@@ -1,4 +1,4 @@
-name: UAR Workflow copy
+name: UAR Workflow - Updated
 automation_type: on_demand
 desc: User Access Review workflow
 inputs:
