@@ -62,6 +62,22 @@ Request-body fields for each endpoint: read the page via the BlinkOps docs MCP
 (`/docs/api/<section>/<page>.mdx`, e.g. `cat /docs/api/case-management/create-a-case.mdx`).
 Confirm with the user before any write, delete or playbook run against a real tenant.
 
+## Syncing playbooks to git
+
+To track playbook YAML in this repo, use the `blink-sync` skill (`.claude/skills/blink-sync/blink_sync.py`) instead of hand-written calls. See its `SKILL.md` and the repo's `CLAUDE.md`.
+
+- `uv run .claude/skills/blink-sync/blink_sync.py pull` commits every new draft and public version, one commit per version, oldest first.
+- `status` reports unpublished work and checks the Pip Install lines.
+- `promote` copies `draft/package` to `public/package`.
+- `create` makes a new playbook, and it **publishes immediately**.
+
+It reuses `api_call()` from `blink.py`, which returns parsed JSON and raises `BlinkError`. Pass `retries=N` to retry idempotent requests on 429, 5xx and network errors.
+
+Relevant endpoints:
+- `GET /workspace/{ws_id}/playbooks/{id}/versions`: a bare JSON list of `{branch, version_id, created_at (ms), created_by, description, source}`. `version_id` counts separately per branch.
+- `GET .../version/{branch}/{n}`: one version. Its `playbook` key holds the YAML.
+- `GET .../draft` and `GET .../public`: the latest version of each branch. For a never-published playbook, `/public` returns a placeholder with `version_id: 0`.
+
 ## RQL (the `q` parameter)
 
 JSON object, all keys optional: `select` (field list), `filter`, `sort`

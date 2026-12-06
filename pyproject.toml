@@ -10,8 +10,17 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "pytest>=8",
     "ruff>=0.17.6",
 ]
+
+[tool.pytest.ini_options]
+# Package tests live in workspaces/<ws>/playbooks/<pb>/<draft|public>/package/tests/ and libs/<lib>/tests/.
+testpaths = [".claude/skills/blink-sync/tests", "workspaces", "libs"]
+# importlib mode: test files with the same name in different packages don't clash.
+addopts = ["--import-mode=importlib"]
+# blink_context.py lives in the blink-sync skill; this makes `from blink_context import make_context` work in any test.
+pythonpath = [".claude/skills/blink-sync"]
 
 [tool.ruff]
 target-version = "py313"
