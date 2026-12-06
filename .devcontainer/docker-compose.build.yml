@@ -1,0 +1,8 @@
+# Build definition for the "dev" image, kept apart from docker-compose.yml
+# so that Dev Containers starts the image instead of building it.
+# See the comment on the "dev" service in docker-compose.yml.
+services:
+  dev:
+    build:
+      context: .
+      dockerfile: Dockerfile

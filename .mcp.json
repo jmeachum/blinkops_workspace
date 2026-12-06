@@ -1,0 +1,8 @@
+{
+	"mcpServers": {
+		"BlinkOps Documentation": {
+			"type": "http",
+			"url": "https://docs.blinkops.com/mcp"
+		}
+	}
+}

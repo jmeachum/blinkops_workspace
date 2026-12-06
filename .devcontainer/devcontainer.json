@@ -1,0 +1,58 @@
+// Hardened Python devcontainer. See README.md for details and limits.
+{
+  "name": "python-secure",
+
+  // Container hardening, mounts and the egress proxy are defined in
+  // docker-compose.yml. Allowed domains are in proxy/allowed-domains.txt.
+  "dockerComposeFile": "docker-compose.yml",
+  "service": "dev",
+  "runServices": ["dev", "proxy"],
+  "shutdownAction": "stopCompose",
+
+  // Runs on the host before the container starts. Builds the dev image
+  // (cached unless the Dockerfile changed). See docker-compose.yml.
+  "initializeCommand": [
+    "docker", "compose",
+    "-f", "${localWorkspaceFolder}/.devcontainer/docker-compose.yml",
+    "-f", "${localWorkspaceFolder}/.devcontainer/docker-compose.build.yml",
+    "build", "dev"
+  ],
+
+  "containerUser": "vscode",
+  "remoteUser": "vscode",
+  "workspaceFolder": "/workspace",
+
+  // Blank the agent sockets VS Code would otherwise forward from the host.
+  // This is a speed bump, not a boundary: see "Host settings" in README.md.
+  "remoteEnv": {
+    "SSH_AUTH_SOCK": "",
+    "GPG_AGENT_INFO": ""
+  },
+
+  // Never forward auto-detected ports.
+  "otherPortsAttributes": { "onAutoForward": "ignore" },
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "anthropic.claude-code",
+        "ms-python.python",
+        "ms-python.vscode-pylance",
+        "ms-python.debugpy",
+        "ms-python.mypy-type-checker",
+        "charliermarsh.ruff"
+      ],
+      "settings": {
+        "python.defaultInterpreterPath": "/home/vscode/.venv/bin/python",
+        "python.terminal.activateEnvironment": true,
+        "[python]": {
+          "editor.defaultFormatter": "charliermarsh.ruff",
+          "editor.formatOnSave": true,
+          "editor.codeActionsOnSave": { "source.organizeImports": "explicit" }
+        },
+        "remote.autoForwardPorts": false,
+        "claudeCode.allowDangerouslySkipPermissions": false
+      }
+    }
+  }
+}

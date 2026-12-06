@@ -1,0 +1,8 @@
+{
+  "name": "agentshield-pinned",
+  "private": true,
+  "description": "Pins AgentShield and all its dependencies for the git pre-commit hook. Change the version here, then run: npm install --package-lock-only --ignore-scripts",
+  "dependencies": {
+    "ecc-agentshield": "1.6.0"
+  }
+}

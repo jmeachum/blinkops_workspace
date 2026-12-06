@@ -1,0 +1,91 @@
+#!/bin/sh
+# Before each commit: lints staged Python files with Ruff, then scans the
+# repository with AgentShield.
+#
+# Ruff is pinned below (keep it in step with uv.lock) and configured in
+# pyproject.toml under [tool.ruff]. It is run with "uvx --no-config
+# --isolated", never "uv run": uv run builds and installs the project, and
+# pyproject.toml and uv.lock are writable inside the devcontainer, so a
+# planted build backend or [tool.uv] index would run code on the host at
+# commit time. uvx neither installs the project nor reads its uv settings,
+# and Ruff only reads configuration. uv must be installed. Only staged .py
+# files (added, copied, modified or renamed) are linted, as they are in the
+# working tree. Any Ruff finding blocks the commit.
+# Fix with: uv run ruff check --fix <file>
+#
+# AgentShield and every dependency are pinned, with integrity hashes, by the
+# lockfile in .devcontainer/agentshield/. To upgrade, see package.json there.
+#
+#   In the devcontainer: runs the copy installed in the image, offline.
+#   On a local machine:  installs from the lockfile with "npm ci" into a cache
+#                        folder outside the repository (Node.js 20+ needed),
+#                        and reuses it until the lockfile changes.
+#
+# AgentShield is always run by its full path, never found through PATH, so a
+# program planted earlier in PATH cannot stand in for it.
+#
+# Blocks the commit when AgentShield finds a critical issue (exit 2), fails to
+# run, or cannot be installed. High and lower findings are shown but do not
+# block. Bypass once with: git commit --no-verify
+#
+# Enabled by running this once per clone: git config core.hooksPath .githooks
+
+root=$(git rev-parse --show-toplevel) || exit 1
+pin="$root/.devcontainer/agentshield"
+ruff_version=0.17.6
+
+fail() {
+  echo "pre-commit: commit blocked, $*" >&2
+  echo "pre-commit: to skip the checks once: git commit --no-verify" >&2
+  exit 1
+}
+
+# --- Python lint (Ruff) ---
+cd "$root" || exit 1
+if ! git diff --cached --quiet --diff-filter=ACMR -- '*.py'; then
+  command -v uv >/dev/null ||
+    fail "Ruff cannot run: uv is not installed (https://docs.astral.sh/uv/)."
+  echo "pre-commit: running Ruff on staged Python files" >&2
+  # --no-config: ignore uv.toml and [tool.uv] in the (writable) project.
+  # --isolated: ignore installed tools. --force-exclude: honour pyproject
+  # excludes for files passed by name.
+  git diff --cached --name-only --diff-filter=ACMR -z -- '*.py' |
+    UV_NO_CONFIG=1 xargs -0 uvx --no-config --isolated --quiet \
+      --from "ruff==$ruff_version" ruff check --force-exclude ||
+    fail "Ruff found problems (see above). Fix: uv run ruff check --fix <file>"
+fi
+
+if [ -x /usr/local/bin/agentshield ] && [ -d /opt/agentshield ]; then
+  # Devcontainer image.
+  bin=/usr/local/bin/agentshield
+else
+  command -v npm >/dev/null ||
+    fail "AgentShield cannot run: Node.js 20 or later is not installed."
+  [ -f "$pin/package-lock.json" ] || fail "$pin/package-lock.json is missing."
+
+  # One cache folder per lockfile version, outside the repository.
+  key=$(git hash-object "$pin/package-lock.json") || exit 1
+  dir="${XDG_CACHE_HOME:-$HOME/.cache}/agentshield-hook/$key"
+  bin="$dir/node_modules/.bin/agentshield"
+
+  if [ ! -x "$bin" ]; then
+    echo "pre-commit: installing pinned AgentShield (first run only)" >&2
+    mkdir -p "${dir%/*}" || exit 1
+    tmp=$(mktemp -d "${dir%/*}/.install.XXXXXX") || exit 1
+    cp "$pin/package.json" "$pin/package-lock.json" "$tmp/" &&
+      npm ci --prefix "$tmp" --omit=dev --ignore-scripts --no-audit --no-fund \
+        --loglevel=error >&2 &&
+      rm -rf "$dir" && mv "$tmp" "$dir" ||
+      { rm -rf "$tmp"; fail "installing AgentShield failed (see above)."; }
+  fi
+fi
+
+echo "pre-commit: running AgentShield on $root" >&2
+AGENTSHIELD_NO_CTA=1 "$bin" scan --path "$root" --format terminal
+status=$?
+
+case $status in
+  0) exit 0 ;;
+  2) fail "AgentShield found critical issues (see above). Fix them first." ;;
+  *) fail "AgentShield failed to run (exit $status)." ;;
+esac

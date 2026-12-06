@@ -1,0 +1,120 @@
+# Hardened Python devcontainer with an egress allowlist. See README.md.
+#
+# "dev" sits only on the "internal" network, which has no route out. It
+# reaches the internet only through "proxy", which forwards requests to the
+# host names in proxy/allowed-domains.txt (host names only, never paths).
+
+services:
+  dev:
+    # Built from docker-compose.build.yml by "initializeCommand" in
+    # devcontainer.json, not here: Dev Containers would inject a Dockerfile
+    # from a temp folder, which Compose's bake builder refuses to read.
+    image: blinkops-se-devcontainer-dev:local
+    pull_policy: never
+    command: ["sleep", "infinity"]
+    init: true
+    user: vscode
+    networks: [internal]
+    depends_on: [proxy]
+
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs:
+      - /tmp:rw,exec,nosuid,nodev,size=2g
+    pids_limit: 2048
+    mem_limit: 8g
+    cpus: 4
+
+    environment:
+      HTTP_PROXY: http://proxy:3128
+      HTTPS_PROXY: http://proxy:3128
+      http_proxy: http://proxy:3128
+      https_proxy: http://proxy:3128
+      NO_PROXY: localhost,127.0.0.1,::1
+      no_proxy: localhost,127.0.0.1,::1
+
+    # The workspace is writable, but every path that host tools read or
+    # execute is mounted read-only on top of it, so code in the container
+    # cannot weaken the sandbox or make the host run commands:
+    #   .devcontainer/        these settings and the proxy allowlist
+    #   .git/config, hooks    host git runs core.fsmonitor, core.hooksPath,
+    #   .githooks/            filters, aliases and hooks
+    #   .claude/, .mcp.json   Claude Code runs hooks and starts MCP servers
+    #   .vscode/              VS Code runs tasks and launch configs
+    # Edit these on the host. Commands that write git config (git config,
+    # git remote add, git push -u) must also run on the host; commits and
+    # fetches work inside. .git/config and .mcp.json are single-file mounts:
+    # after the host replaces one, restart the container to see the change.
+    # Every source must exist (the project must be a git repository).
+    volumes:
+      - ..:/workspace:cached
+      - ./:/workspace/.devcontainer:ro
+      - type: bind
+        source: ../.git/config
+        target: /workspace/.git/config
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ../.git/hooks
+        target: /workspace/.git/hooks
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ../.githooks
+        target: /workspace/.githooks
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ../.claude
+        target: /workspace/.claude
+        read_only: true
+        bind: { create_host_path: false }
+      # Exception: writable so skills can be developed here. Review its
+      # scripts before running them on the host.
+      - type: bind
+        source: ../.claude/skills
+        target: /workspace/.claude/skills
+        bind: { create_host_path: false }
+      - type: bind
+        source: ../.vscode
+        target: /workspace/.vscode
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ../.mcp.json
+        target: /workspace/.mcp.json
+        read_only: true
+        bind: { create_host_path: false }
+      # Persistent and writable (the image itself is read-only): the venv,
+      # VS Code server and Claude login. One volume per project.
+      - home:/home/vscode
+
+  proxy:
+    build:
+      context: proxy
+    init: true
+    networks: [internal, egress]
+    restart: unless-stopped
+
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=64m
+    pids_limit: 256
+    mem_limit: 512m
+    cpus: 1
+
+    volumes:
+      # A directory mount, not a file mount, so the proxy still sees edits
+      # from editors that save by replacing the file. Restart it to reload.
+      - ./proxy:/etc/squid-config:ro
+
+networks:
+  internal:
+    internal: true
+  egress: {}
+
+volumes:
+  home: {}

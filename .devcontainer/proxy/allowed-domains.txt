@@ -1,0 +1,40 @@
+# Egress allowlist for the devcontainer.
+#
+# One domain per line. A leading dot also allows every subdomain:
+#   example.com     only example.com
+#   .example.com    example.com and *.example.com
+# Do not list both forms of the same domain.
+#
+# Edit this file on the host. The proxy reloads it within a few seconds,
+# so no rebuild is needed. See README.md for how to check the proxy log.
+# Only ports 80 and 443 are allowed, whatever the domain.
+
+# Claude Code
+api.anthropic.com
+statsig.anthropic.com
+console.anthropic.com
+platform.claude.com
+claude.ai
+mcp-proxy.anthropic.com
+
+# Python packages (pip, uv)
+pypi.org
+files.pythonhosted.org
+
+# GitHub over HTTPS (git clone/fetch, release downloads)
+github.com
+codeload.github.com
+objects.githubusercontent.com
+raw.githubusercontent.com
+api.github.com
+
+# VS Code server and extensions
+update.code.visualstudio.com
+vscode.download.prss.microsoft.com
+marketplace.visualstudio.com
+.gallery.vsassets.io
+.gallerycdn.vsassets.io
+
+# Blinkops MCP
+docs.blinkops.com
+m3680.app.blinkops.com
