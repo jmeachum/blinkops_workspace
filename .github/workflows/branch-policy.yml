@@ -1,0 +1,67 @@
+name: Branch Policy
+
+on:
+  pull_request_target:
+    branches:
+      - main
+      - dev
+    types:
+      - opened
+      - reopened
+      - synchronize
+      - edited
+      - ready_for_review
+
+permissions: {}
+
+jobs:
+  validate-branch:
+    name: Validate Branch Policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+
+    steps:
+      - name: Enforce branch promotion policy
+        shell: bash
+        env:
+          SOURCE_BRANCH: ${{ github.event.pull_request.head.ref }}
+          TARGET_BRANCH: ${{ github.event.pull_request.base.ref }}
+          SOURCE_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          TARGET_REPO: ${{ github.event.pull_request.base.repo.full_name }}
+
+        run: |
+          set -euo pipefail
+
+          echo "Source: $SOURCE_BRANCH"
+          echo "Target: $TARGET_BRANCH"
+
+          # Production promotion must originate
+          # from dev in the same repository.
+          if [[ "$TARGET_BRANCH" == "main" ]]; then
+
+            if [[ "$SOURCE_BRANCH" != "dev" ]] ||
+               [[ "$SOURCE_REPO" != "$TARGET_REPO" ]]; then
+              echo "::error::Only the internal dev branch may merge into main."
+              exit 1
+            fi
+
+          # Development must originate from
+          # a permitted working branch.
+          elif [[ "$TARGET_BRANCH" == "dev" ]]; then
+
+            case "$SOURCE_BRANCH" in
+              feature/*|bugfix/*|hotfix/*)
+                echo "Valid working branch."
+                ;;
+              *)
+                echo "::error::Invalid source branch for dev."
+                exit 1
+                ;;
+            esac
+
+          else
+            echo "::error::Unexpected target branch."
+            exit 1
+          fi
+
+          echo "Branch policy validation passed."

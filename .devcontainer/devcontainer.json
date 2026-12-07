@@ -29,6 +29,11 @@
     "GPG_AGENT_INFO": ""
   },
 
+  // Add gh cli install
+  "features": {
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+
   // Never forward auto-detected ports.
   "otherPortsAttributes": { "onAutoForward": "ignore" },
 

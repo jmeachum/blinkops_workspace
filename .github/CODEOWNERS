@@ -1,0 +1,5 @@
+# Protect repository governance
+/.github/           @jmeachum
+
+# Protect local development security controls
+/.githooks/         @jmeachum
