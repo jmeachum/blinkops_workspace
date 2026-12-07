@@ -545,7 +545,21 @@ def cmd_pull(args):
                                 x.get("source") or "",
                             )
                         )
-        pending.sort(key=lambda x: (x.created_at, x.pid, x.branch, x.version_id))
+        # An in-place update of version N must precede any newer version of the same branch, whatever the clocks say,
+        # or the older version would be committed last and metadata.json would point back at it.
+        first_new = {}
+        for x in pending:
+            if not x.update:
+                k = (x.pid, x.branch)
+                first_new[k] = min(first_new.get(k, x.created_at), x.created_at)
+        pending.sort(
+            key=lambda x: (
+                min(x.created_at, first_new.get((x.pid, x.branch), x.created_at)) if x.update else x.created_at,
+                x.pid,
+                x.branch,
+                x.version_id,
+            )
+        )
         removed = [] if (args.playbook or args.no_prune) else [pid for pid in index if pid not in remote_names]
 
         if args.dry_run:
@@ -616,9 +630,10 @@ def packages_differ(a: Path, b: Path) -> bool:
     ignore = ["__pycache__", ".pytest_cache", "build", "dist"]
 
     def walk(c: filecmp.dircmp) -> bool:
-        if c.left_only or c.right_only or c.diff_files or c.funny_files:
-            return any(not n.endswith((".pyc", ".egg-info")) for n in c.left_only + c.right_only + c.diff_files)
-        return any(walk(s) for s in c.subdirs.values())
+        names = c.left_only + c.right_only + c.diff_files + c.funny_files
+        if any(not n.endswith((".pyc", ".egg-info")) for n in names):
+            return True
+        return any(walk(s) for s in c.subdirs.values())  # an ignorable difference here must not hide a real one below
 
     return walk(filecmp.dircmp(a, b, ignore=ignore))
 
@@ -640,7 +655,7 @@ def drift_report(ws_filter: list[str] | None = None) -> list[str]:
     for _, d in all_playbook_dirs(ws_filter):
         draft, public = d / "draft" / "playbook.yaml", d / "public" / "playbook.yaml"
         if not (d / "metadata.json").exists():
-            lines.append(f"  {rel(d)}: deleted in Blink; only hand-written package(s) remain")
+            lines.append(f"  {rel(d)}: not synced from Blink (no metadata.json): deleted there, or hand-written only")
             continue
         notes = []
         if draft.exists() and not public.exists():
@@ -665,7 +680,7 @@ def repo_url_pattern() -> re.Pattern:
     owner, repo = (m.group(1), m.group(2)) if m else ("jmeachum", "blinkops_workspace")
     return re.compile(
         rf"git\+(?:https?|ssh)://(?:[^@\s/]+@)?github\.com[:/]{re.escape(owner)}/{re.escape(repo)}(?:\.git)?"
-        r"(?:@(?P<ref>[^#\s]+))?(?:#subdirectory=(?P<sub>[^\s&\"']+))?",
+        r"(?:@(?P<ref>[^#\s\"')]+))?(?:#subdirectory=(?P<sub>[^\s&\"']+))?",
         re.IGNORECASE,
     )
 
@@ -676,7 +691,7 @@ def lint_pip_lines(path: Path, branch: str, tags: set[str]) -> list[tuple[str, s
     text = path.read_text(encoding="utf-8")
     for m in repo_url_pattern().finditer(text):
         ref, sub = m.group("ref"), m.group("sub")
-        line = m.group(0)
+        line = re.sub(r"//[^@\s/]+@", "//", m.group(0))  # never echo a token embedded in the URL
         pinned = bool(ref) and (ref in tags or re.fullmatch(r"[0-9a-f]{7,40}", ref) is not None)
         if not pinned:
             out.append(
@@ -798,6 +813,8 @@ def mock_pull(d: Path, ws_id: str, pid: str, dry_run: bool):
             if out not in ("", None):  # "" = no mock saved for that state
                 found.setdefault(step, {}).setdefault(action, {})[state] = out
     if not found:
+        if (d / "draft" / MOCK_FILE).exists():
+            info(f"note: no mock outputs in Blink, but {rel(d / 'draft' / MOCK_FILE)} exists and may be stale")
         return
     if dry_run:
         print(f"{rel(d / 'draft' / MOCK_FILE)}:\n{json.dumps(found, indent=2, sort_keys=True, ensure_ascii=False)}")
@@ -863,6 +880,7 @@ def cmd_create(args):
             "creating a playbook in Blink PUBLISHES it immediately. Re-run with --yes to confirm "
             "(or --dry-run to see the request)."
         )
+    check_preconditions()  # fail before the playbook is published, not after
     created = api("POST", "/workspace/{ws_id}/playbooks", ws=ws, body=body)
     pid = created.get("id") if isinstance(created, dict) else None
     print(f"created playbook {args.name!r} id={pid}")

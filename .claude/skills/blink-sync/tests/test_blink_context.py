@@ -1,3 +1,6 @@
+import copy
+import pickle
+
 import pytest
 from blink_context import Namespace, make_context, to_dict
 
@@ -56,3 +59,12 @@ def test_explicit_last_step_and_wrapped_values_are_kept():
     ctx = make_context(steps={"S1": {"output": 1}, "last": {"output": 2}}, variables={"ns": inner})
     assert ctx.steps.last.output == 2 and ctx.variables.ns is inner
     assert make_context().steps == {}
+
+
+def test_namespace_survives_copy_and_pickle():
+    ctx = make_context(inputs={"a": [1, {"b": 2}]})
+    clone = copy.deepcopy(ctx)
+    clone.inputs.a[1].b = 3
+    assert ctx.inputs.a[1].b == 2 and clone.inputs.a[1].b == 3
+    assert pickle.loads(pickle.dumps(ctx)) == ctx
+    assert copy.copy(ctx) == ctx

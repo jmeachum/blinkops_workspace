@@ -355,3 +355,14 @@ def test_edited_generated_files_are_refused(repo, blink):
     with pytest.raises(SystemExit):
         pull()
     pull(dry_run=True)  # read-only modes do not care
+
+
+def test_in_place_update_is_committed_before_a_newer_version_with_an_earlier_clock(repo, blink):
+    blink.add("pb1", "draft", 5, "a: 5\n", name="Hello", state="active_edit", created_at=1_000_000)
+    pull()
+    blink.docs["pb1"][0].update(playbook="a: 5b\n", updated_at=100_000_000)
+    blink.add("pb1", "draft", 6, "a: 6\n", name="Hello", created_at=90_000_000)
+    pull()
+    assert subjects(repo)[:2] == ["Hello (ws-one): draft v6", "Hello (ws-one): draft v5 (updated)"]
+    meta = bs.read_json(repo / "workspaces" / "ws-one" / "playbooks" / "hello" / "metadata.json")
+    assert meta["draft"]["version_id"] == 6

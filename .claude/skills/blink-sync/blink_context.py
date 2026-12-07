@@ -38,6 +38,8 @@ class Namespace:
             self._data[k] = _wrap(v)
 
     def __getattr__(self, name: str) -> Any:
+        if name.startswith("__") or name == "_data":  # copy/pickle probe dunders on an object built without __init__
+            raise AttributeError(name)
         try:
             return self._data[name]
         except KeyError:

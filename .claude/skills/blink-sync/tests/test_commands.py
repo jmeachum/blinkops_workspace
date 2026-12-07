@@ -170,7 +170,7 @@ def test_drift_report(pb):
 
 def test_drift_report_flags_playbook_deleted_in_blink(pb):
     (pb / "metadata.json").unlink()
-    assert any("deleted in Blink" in line for line in bs.drift_report())
+    assert any("not synced from Blink" in line for line in bs.drift_report())
 
 
 # ------------------------------------------------------------------ status / lint
@@ -480,3 +480,38 @@ def test_main_requires_a_subcommand(monkeypatch):
     with pytest.raises(SystemExit) as e:
         bs.main()
     assert e.value.code == 2
+
+
+# ------------------------------------------------------------------ regressions from code review
+
+
+def test_ignorable_top_level_difference_does_not_hide_a_real_one(tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    for d in (a, b):
+        (d / "pkg").mkdir(parents=True)
+        (d / "pkg" / "m.py").write_text("x = 1\n")
+    (a / "pkg" / "m.py").write_text("x = 2\n")
+    (a / "leftover.egg-info").mkdir()
+    assert bs.packages_differ(a, b) is True
+
+
+def test_lint_never_echoes_url_credentials_and_stops_ref_at_quotes(pb):
+    (pb / "public" / "package").mkdir(parents=True)
+    text = 'cmd: "pip install git+https://s3cr3t@github.com/jmeachum/blinkops_workspace.git@v1.0"\n'
+    out = lint(pb, text, tags={"v1.0"})
+    assert out == [("warning", out[0][1])] and "whole repo" in out[0][1]  # the v1.0 ref was recognised as a tag
+    assert "s3cr3t" not in out[0][1]
+
+
+def test_create_checks_git_state_before_publishing(repo, blink, yaml_file):
+    (repo / "x.txt").write_text("x")
+    subprocess.run(["git", "add", "x.txt"], cwd=repo, check=True)
+    with pytest.raises(SystemExit):
+        bs.cmd_create(create_args(yaml_file, yes=True))
+    assert blink.posts == []
+
+
+def test_mock_pull_warns_when_the_saved_file_may_be_stale(pb, blink, capsys):
+    bs.write_json(pb / "draft" / "mock_outputs.json", {"S1": {"a": {"completed": 1}}})
+    bs.cmd_mock(mock_args("pull", pb))
+    assert "may be stale" in capsys.readouterr().err
