@@ -18,6 +18,7 @@ workspaces/<ws-slug>/
     metadata.json                    GENERATED  id, name, per-branch version_id/created_at/... (resume point)
     draft/playbook.yaml              GENERATED  the `playbook` key of the draft version, verbatim
     draft/full_playbook.json         GENERATED  the rest of the version API response (GET .../version/{branch}/{n})
+    draft/mock_outputs.json          HAND-WRITTEN  step mock outputs (undocumented API), see below
     draft/package/                   HAND-WRITTEN  Python the draft workflow pip-installs (optional)
     public/playbook.yaml             GENERATED  absent if never published
     public/full_playbook.json        GENERATED  absent if never published
@@ -51,6 +52,15 @@ uv run .claude/skills/blink-sync/blink_sync.py status              # unpublished
 - **Secrets:** `pull` stops if a version's YAML contains something that looks like a GitHub token.
 - **Never pushes:** review `git log`, then push yourself.
 - **`--no-commit`** writes the latest YAML without committing. Discard those files before the next normal pull.
+
+### Mock outputs
+Blink keeps a step's mock output outside the playbook YAML: the YAML holds only `mock_output_enabled` and
+`selected_mock_output_state`, the values sit behind an undocumented endpoint (`.../playbooks/<pb>/<step>/mock_output`).
+They are saved per step, action and state (`completed`, `failed`, `timeout`) in `draft/mock_outputs.json`:
+`{"<step id>": {"<action name>": {"completed": <output>}}}`.
+- `mock pull [<playbook-dir>]` reads them from Blink for every step with the mock enabled (all synced playbooks if no folder).
+- `mock push <playbook-dir> [--dry-run]` writes the file back to Blink. Enable the mock on the step in the Blink UI; the flag is part of the YAML.
+- `pull` does not touch the file. Run `mock pull` after editing mocks in the UI, then commit.
 
 ### Creating, and the limits of the API
 - The Blink API cannot overwrite an existing playbook's YAML. Edit playbooks in the Blink UI, then `pull`.

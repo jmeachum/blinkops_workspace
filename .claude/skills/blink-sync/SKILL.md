@@ -16,7 +16,7 @@ It calls the API through `api_call()` from the `blink-api` skill and uses the sa
 
 | File | What it is |
 |---|---|
-| `blink_sync.py` | The CLI: `pull`, `status`, `promote`, `create` |
+| `blink_sync.py` | The CLI: `pull`, `status`, `promote`, `mock`, `create` |
 | `blink_context.py` | `make_context(...)`, a fake Blink `context` for unit tests, and `to_dict()` |
 | `tests/` | Tests for this skill (`uv run pytest`) |
 
@@ -31,6 +31,8 @@ uv run $S pull                            # commit each one, oldest first (defau
 uv run $S pull --ws <id> --playbook <id>  # narrow it down; --all-workspaces for every workspace
 uv run $S status                          # unpublished work + Pip Install line lint (exit 1 on errors)
 uv run $S promote workspaces/<ws>/playbooks/<pb>   # copy draft/package -> public/package
+uv run $S mock pull [workspaces/<ws>/playbooks/<pb>]  # save step mock outputs to draft/mock_outputs.json (all playbooks if no folder)
+uv run $S mock push workspaces/<ws>/playbooks/<pb>  # send draft/mock_outputs.json back to Blink (--dry-run first)
 uv run $S create <file.yaml> --name "X" --dry-run  # creating PUBLISHES immediately; needs --yes
 ```
 

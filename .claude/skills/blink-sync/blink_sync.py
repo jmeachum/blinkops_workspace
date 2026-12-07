@@ -8,6 +8,7 @@ docs/playbook-sync-plan.md for the design and CLAUDE.md for day-to-day use.
                                     [--no-prune] [--dry-run] [--no-commit] [--no-verify]
   uv run .claude/skills/blink-sync/blink_sync.py status [--ws ID ...]
   uv run .claude/skills/blink-sync/blink_sync.py promote <playbook-dir> [--force]
+  uv run .claude/skills/blink-sync/blink_sync.py mock pull|push [<playbook-dir>] [--dry-run]
   uv run .claude/skills/blink-sync/blink_sync.py create <yaml-file> --name NAME [--ws ID] [--tags T ...] [--pack ID]
                                       [--yes] [--dry-run]
 
@@ -735,6 +736,110 @@ def cmd_promote(args):
     )
 
 
+# --------------------------------------------------------------------------- mock outputs
+
+# Blink stores a step's mock output outside the playbook YAML (only the enable flags are in the YAML), behind an
+# undocumented endpoint, one value per step/action/state. They live in <pb>/draft/mock_outputs.json, hand-written:
+#   {"<step id>": {"<action name>": {"completed": <output>, "failed": <output>, "timeout": <output>}}}
+MOCK_STATES = ("completed", "failed", "timeout")
+MOCK_FILE = "mock_outputs.json"
+_STEP_RE = re.compile(r"^(\s*)- action:\s*(\S+)\s*$")
+_KEY_RE = re.compile(r"^(\s*)(id|mock_output_enabled):\s*(.*?)\s*$")
+
+
+def mock_steps(yaml_text: str) -> list[tuple[str, str, bool]]:
+    """(step id, action name, mock_output_enabled) for every step in a playbook YAML.
+
+    A line scan, not a YAML parse (the project has no YAML library): a step starts at `- action: X` and its own
+    keys are the ones indented like `action`.
+    """
+    steps: list[tuple[str, str, bool]] = []
+    cur: dict | None = None
+    for line in yaml_text.splitlines():
+        m = _STEP_RE.match(line)
+        if m:
+            cur = {"action": m.group(2), "indent": len(m.group(1)) + 2, "id": None, "mock": False}
+            steps.append(cur)  # type: ignore[arg-type]
+            continue
+        k = _KEY_RE.match(line)
+        if cur and k and len(k.group(1)) == cur["indent"]:
+            if k.group(2) == "id":
+                cur["id"] = k.group(3).strip("\"'")
+            else:
+                cur["mock"] = k.group(3).lower() == "true"
+    return [(c["id"], c["action"], c["mock"]) for c in steps if c["id"]]  # type: ignore[index]
+
+
+def playbook_target(playbook_dir: str) -> tuple[Path, str, str]:
+    """(playbook folder, workspace id, playbook id) for a folder under workspaces/."""
+    d = Path(playbook_dir).resolve()
+    meta = read_json(d / "metadata.json")
+    ws = read_json(d.parent.parent / "workspace.json")
+    if not meta or not ws or WORKSPACES not in d.parents:
+        die(f"{playbook_dir} is not a playbook folder under workspaces/")
+    return d, ws["id"], meta["id"]
+
+
+def mock_path(pid: str, step: str, action: str, state: str | None = None) -> str:
+    base = f"/workspace/{{ws_id}}/playbooks/{seg(pid)}/{seg(step)}/mock_output"
+    return base if state is None else f"{base}/{seg(action)}/{state}"
+
+
+def mock_pull(d: Path, ws_id: str, pid: str, dry_run: bool):
+    yaml_file = d / "draft" / "playbook.yaml"
+    if not yaml_file.exists():
+        return
+    found: dict = {}
+    for step, action, enabled in mock_steps(yaml_file.read_text()):
+        if not enabled:
+            continue
+        for state in MOCK_STATES:
+            out = api("GET", mock_path(pid, step, action, state), ws=ws_id)
+            if out not in ("", None):  # "" = no mock saved for that state
+                found.setdefault(step, {}).setdefault(action, {})[state] = out
+    if not found:
+        return
+    if dry_run:
+        print(f"{rel(d / 'draft' / MOCK_FILE)}:\n{json.dumps(found, indent=2, sort_keys=True, ensure_ascii=False)}")
+    elif write_json(d / "draft" / MOCK_FILE, found):
+        print(f"wrote {rel(d / 'draft' / MOCK_FILE)}")
+
+
+def mock_push(d: Path, ws_id: str, pid: str, dry_run: bool):
+    f = d / "draft" / MOCK_FILE
+    data = read_json(f)
+    if data is None:
+        die(f"{rel(f)} does not exist; nothing to push")
+    sends = []
+    for step, actions in data.items():
+        for action, states in actions.items():
+            for state, out in states.items():
+                if state not in MOCK_STATES:
+                    die(f"{rel(f)}: unknown state {state!r} for {step}/{action} (use {', '.join(MOCK_STATES)})")
+                sends.append((step, action, state, out))
+    for step, action, state, out in sends:
+        print(f"{'would set' if dry_run else 'set'} {step} {action} {state}")
+        if not dry_run:
+            body = {"state": state, "output": out, "action_name": action}
+            api("POST", mock_path(pid, step, action), ws=ws_id, body=body)
+    print("note: enable the mock on the step in the Blink editor; the flags are part of the playbook YAML")
+
+
+def cmd_mock(args):
+    if args.playbook_dir:
+        targets = [playbook_target(args.playbook_dir)]
+    elif args.action == "pull":  # every playbook already synced into the repo
+        targets = []
+        for ws_dir, d in all_playbook_dirs(None):
+            targets.append((d, read_json(ws_dir / "workspace.json")["id"], read_json(d / "metadata.json")["id"]))
+        if not targets:
+            die("no playbooks in workspaces/ yet; run `pull` first")
+    else:
+        die("push needs a playbook folder")
+    for d, ws_id, pid in targets:
+        (mock_pull if args.action == "pull" else mock_push)(d, ws_id, pid, args.dry_run)
+
+
 # --------------------------------------------------------------------------- create
 
 
@@ -801,6 +906,12 @@ def main():
     s.add_argument("playbook_dir")
     s.add_argument("--force", action="store_true", help="overwrite uncommitted changes in public/package")
     s.set_defaults(func=cmd_promote)
+
+    s = sp.add_parser("mock", help="save step mock outputs (undocumented API) to / from draft/mock_outputs.json")
+    s.add_argument("action", choices=("pull", "push"))
+    s.add_argument("playbook_dir", nargs="?", help="playbook folder (pull: default every synced playbook)")
+    s.add_argument("--dry-run", action="store_true", help="pull: print instead of writing; push: send nothing")
+    s.set_defaults(func=cmd_mock)
 
     s = sp.add_parser("create", help="create (and publish!) a new playbook from a YAML file")
     s.add_argument("yaml_file")
