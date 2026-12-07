@@ -59,7 +59,7 @@ Blink keeps a step's mock output outside the playbook YAML: the YAML holds only 
 They are saved per step, action and state (`completed`, `failed`, `timeout`) in `draft/mock_outputs.json`:
 `{"<step id>": {"<action name>": {"completed": <output>}}}`.
 - `mock pull [<playbook-dir>]` reads them from Blink for every step with the mock enabled (all synced playbooks if no folder).
-- `mock push <playbook-dir> [--dry-run]` writes the file back to Blink. Enable the mock on the step in the Blink UI; the flag is part of the YAML.
+- `mock push <playbook-dir> [--dry-run] [--save]` writes the file back to Blink. `--save` then saves the draft as a version, like the editor's save button (name "Mock outputs"). Enable the mock on the step in the Blink UI; the flag is part of the YAML.
 - `pull` does not touch the file. Run `mock pull` after editing mocks in the UI, then commit.
 
 ### Creating, and the limits of the API

@@ -805,7 +805,27 @@ def mock_pull(d: Path, ws_id: str, pid: str, dry_run: bool):
         print(f"wrote {rel(d / 'draft' / MOCK_FILE)}")
 
 
-def mock_push(d: Path, ws_id: str, pid: str, dry_run: bool):
+def save_draft(ws_id: str, pid: str, dry_run: bool):
+    """Do what the editor's save button does: sign the current draft as it is (undocumented endpoint)."""
+    drafts = [v for v in list_versions(ws_id, pid) if v.get("branch") == "draft"]
+    if not drafts:
+        die("no draft version to save")
+    latest = max(drafts, key=lambda v: v["version_id"])
+    doc = fetch_version(ws_id, pid, "draft", latest["version_id"])
+    print(f"{'would save' if dry_run else 'save'} draft v{latest['version_id']}")
+    if dry_run:
+        return
+    body = {
+        "playbook": doc.get("playbook"),
+        "generation_id": doc.get("playbook_version_generation_id"),
+        "version_name": "Mock outputs",
+        "version_description": "Saved by blink-sync mock push",
+        "source": "manual",
+    }
+    api("POST", f"/workspace/{{ws_id}}/playbooks/{seg(pid)}/versions/{seg(latest['id'])}/save", ws=ws_id, body=body)
+
+
+def mock_push(d: Path, ws_id: str, pid: str, dry_run: bool, save: bool = False):
     f = d / "draft" / MOCK_FILE
     data = read_json(f)
     if data is None:
@@ -822,7 +842,11 @@ def mock_push(d: Path, ws_id: str, pid: str, dry_run: bool):
         if not dry_run:
             body = {"state": state, "output": out, "action_name": action}
             api("POST", mock_path(pid, step, action), ws=ws_id, body=body)
-    print("note: enable the mock on the step in the Blink editor; the flags are part of the playbook YAML")
+    if save:
+        save_draft(ws_id, pid, dry_run)
+    else:
+        print("note: enable the mock on the step in the Blink editor; the flags are part of the playbook YAML")
+        print("note: the editor may not show it until the draft is saved; use --save")
 
 
 def cmd_mock(args):
@@ -837,7 +861,10 @@ def cmd_mock(args):
     else:
         die("push needs a playbook folder")
     for d, ws_id, pid in targets:
-        (mock_pull if args.action == "pull" else mock_push)(d, ws_id, pid, args.dry_run)
+        if args.action == "pull":
+            mock_pull(d, ws_id, pid, args.dry_run)
+        else:
+            mock_push(d, ws_id, pid, args.dry_run, args.save)
 
 
 # --------------------------------------------------------------------------- create
@@ -911,6 +938,7 @@ def main():
     s.add_argument("action", choices=("pull", "push"))
     s.add_argument("playbook_dir", nargs="?", help="playbook folder (pull: default every synced playbook)")
     s.add_argument("--dry-run", action="store_true", help="pull: print instead of writing; push: send nothing")
+    s.add_argument("--save", action="store_true", help="push: also save the draft, like the editor's save button")
     s.set_defaults(func=cmd_mock)
 
     s = sp.add_parser("create", help="create (and publish!) a new playbook from a YAML file")
