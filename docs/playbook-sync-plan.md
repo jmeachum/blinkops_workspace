@@ -54,7 +54,7 @@ libs/
 - **Renames:** pull finds a playbook dir by the `id` in `metadata.json` and renames it in place when the name changes in Blink. Both `package/` folders move with it.
 - **What `metadata.json` keeps:**
   - `id, name, workspace_id, pack_id, tags, active, automation_type, runner, has_published_version, used_connections, used_subflows, used_tables, used_global_variables`.
-  - Per branch: `version_id, created_at, created_by`. This is the last version synced and the resume point for the next pull.
+  - Per branch: `version_id, created_at, created_by, state, updated_at`. This is the last version synced and the resume point for the next pull.
   - Lists are sorted. Noisy fields such as `actions` and `pack` are dropped.
 
 ## How a workflow consumes this repo's Python
@@ -243,3 +243,12 @@ Checked against the live tenant (workspace `joshua.meachum@gmail.com`: 6 playboo
 - `pull --no-commit` writes it too, from the `/draft` and `/public` responses.
 - The GitHub-token check now scans the whole response, not only the YAML.
 - Verified in a scratch clone: a full pull made 82 commits, each with `full_playbook.json`; a second pull made none; a simulated deletion removed both branches' `full_playbook.json`.
+
+**In-place updates of an open draft (2026-12-07).** Found while testing a rollback: restoring draft v2 in the Blink UI did **not** create a new version. Blink rewrote the latest draft, v3, in place. Its `version_id` stayed 3, its `updated_at` moved forward and its YAML lost the restored-away line. Because `pull` only looked for new `version_id`s, it reported "up to date" and git kept a stale mid-edit snapshot of v3.
+- **API facts:** each entry of `GET .../versions` has a `state`. Finished versions are `signed`. The latest draft, while it is open in the editor, is `active_edit`, and autosave and **Restore** both rewrite it in place. The versions list has no `updated_at`, but the `/version/{branch}/{n}` response does.
+- **Detection:** for each playbook branch, `pull` takes the last synced version. If its state is not `signed`, either in Blink's versions list or in git (`metadata.json`, falling back to `full_playbook.json`), `pull` fetches it again. That is at most one extra API call per branch being edited. It compares the YAML and the full response, ignoring `state`, `updated_at` and `updated_by`. An autosave that changed nothing, or a version only becoming `signed`, therefore makes no commit.
+- **Commit:** a changed version becomes `<Playbook> (<ws-slug>): <branch> v<n> (updated)`, dated at its `updated_at`. It adds the trailers `Blink-Updated-At` and `Blink-Updated-By`, while `Blink-Created-By` keeps the version's creator. Updates sort with new versions by time, so a v3 update made before v4 was created lands before v4.
+- `metadata.json` now also keeps `state` and `updated_at` per branch.
+- `status` notes a draft that is still `active_edit` in git: "pull may update it in place".
+- **Known cost:** a version that is `active_edit` in git, `signed` in Blink and unchanged in content is fetched again on each pull until the next version replaces it.
+- **Verified live:** the restore of Hello World v2 became the commit `draft v3 (updated)`, which removed the line, and a second pull was up to date. Tests: `.claude/skills/blink-sync/tests/test_in_place_update.py`.

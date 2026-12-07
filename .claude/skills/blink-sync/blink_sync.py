@@ -54,7 +54,14 @@ VERSION_FIELDS = (
     "used_subflows",
     "used_tables",
     "used_global_variables",
+    "state",
+    "updated_at",
 )
+# A version in any other state (e.g. "active_edit", the draft open in the editor) can still change in place:
+# Blink autosaves and "Restore" rewrite it without creating a new version_id.
+FINAL_STATE = "signed"
+# Keys that change on every autosave; ignored when deciding whether an in-place update changed anything.
+VOLATILE_KEYS = ("state", "updated_at", "updated_by")
 TOKEN_RE = re.compile(r"\b(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|gh[ousr]_[A-Za-z0-9]{20,})")
 PACKAGE_IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", "*.egg-info", ".pytest_cache", "build", "dist")
 
@@ -231,10 +238,35 @@ class Pending:
     pid: str
     branch: str
     version_id: int
-    created_at: int
+    created_at: int  # for an in-place update: the version's updated_at
     created_by: str
     description: str
     source: str
+    update: bool = False  # True: version_id is already in git, but Blink changed it in place
+    doc: dict | None = None  # the version response, when already fetched
+
+
+def local_version_state(pb_dir: Path, meta: dict, branch: str) -> str | None:
+    """The Blink `state` of the version last synced for this branch (metadata.json, else full_playbook.json)."""
+    state = (meta.get(branch) or {}).get("state")
+    if state is None:
+        state = (read_json(pb_dir / branch / "full_playbook.json") or {}).get("state")
+    return state
+
+
+def changed_in_place(pb_dir: Path, branch: str, v: dict) -> bool:
+    """True if version `v` differs from the copy in git, ignoring keys that change on every autosave."""
+    yaml_path = pb_dir / branch / "playbook.yaml"
+    local_yaml = yaml_path.read_text(encoding="utf-8") if yaml_path.exists() else None
+    if local_yaml != normalize_yaml(v.get("playbook")):
+        return True
+    local_doc = read_json(pb_dir / branch / "full_playbook.json") or {}
+
+    def strip(d: dict) -> dict:
+        return {k: val for k, val in d.items() if k not in VOLATILE_KEYS}
+
+    # Round-trip through JSON so the comparison matches what write_json would store.
+    return strip(local_doc) != strip(json.loads(json.dumps(version_doc(v))))
 
 
 def list_remote_playbooks(ws_id: str) -> list[dict]:
@@ -299,8 +331,12 @@ def check_for_tokens(text: str, where: str):
         )
 
 
+def fetch_version(ws_id: str, pid: str, branch: str, version_id: int) -> dict:
+    return api("GET", f"/workspace/{{ws_id}}/playbooks/{seg(pid)}/version/{branch}/{version_id}", ws=ws_id)
+
+
 def apply_version(ws_dir: Path, ws_id: str, pv: Pending, index: dict[str, LocalPlaybook], no_verify: bool):
-    v = api("GET", f"/workspace/{{ws_id}}/playbooks/{seg(pv.pid)}/version/{pv.branch}/{pv.version_id}", ws=ws_id)
+    v = pv.doc or fetch_version(ws_id, pv.pid, pv.branch, pv.version_id)
     local = index.get(pv.pid)
     meta = dict(local.meta) if local else {"id": pv.pid, "workspace_id": ws_id}
     yaml_text = normalize_yaml(v.get("playbook"))
@@ -353,10 +389,11 @@ def _write_and_commit(ws_dir: Path, pv: Pending, v: dict, meta: dict, pb_dir: Pa
     block = {k: v.get(k) for k in VERSION_FIELDS}
     for k in ("tags", "used_connections", "used_subflows", "used_tables", "used_global_variables"):
         block[k] = sorted(block[k] or [])
+    # For an in-place update, pv carries updated_at/updated_by; keep the version's own creation fields.
     block.update(
         version_id=pv.version_id,
-        created_at=pv.created_at,
-        created_by=pv.created_by,
+        created_at=(v.get("created_at") or pv.created_at) if pv.update else pv.created_at,
+        created_by=(v.get("created_by") or pv.created_by) if pv.update else pv.created_by,
         source=v.get("source") or pv.source,
     )
     meta[pv.branch] = block
@@ -369,7 +406,7 @@ def _write_and_commit(ws_dir: Path, pv: Pending, v: dict, meta: dict, pb_dir: Pa
     name = v.get("name") or meta.get("name") or pv.pid
     commit(
         paths,
-        f"{name} ({ws_dir.name}): {pv.branch} v{pv.version_id}",
+        f"{name} ({ws_dir.name}): {pv.branch} v{pv.version_id}" + (" (updated)" if pv.update else ""),
         pv.description,
         {
             "Blink-Playbook": name,
@@ -377,7 +414,9 @@ def _write_and_commit(ws_dir: Path, pv: Pending, v: dict, meta: dict, pb_dir: Pa
             "Blink-Branch": pv.branch,
             "Blink-Version": pv.version_id,
             "Blink-Source": v.get("source") or pv.source,
-            "Blink-Created-By": pv.created_by,
+            "Blink-Created-By": (v.get("created_by") or pv.created_by) if pv.update else pv.created_by,
+            "Blink-Updated-At": v.get("updated_at") if pv.update else None,
+            "Blink-Updated-By": v.get("updated_by") if pv.update else None,
         },
         pv.created_at,
         no_verify,
@@ -421,6 +460,34 @@ def remove_generated(ws_dir: Path, lp: LocalPlaybook, reason: str, no_verify: bo
     return warnings
 
 
+def label(pv: Pending) -> str:
+    return f"{pv.branch} v{pv.version_id}" + (" (updated in place)" if pv.update else "")
+
+
+def check_in_place_update(ws_id: str, pid: str, branch: str, listed: dict, lp: LocalPlaybook) -> Pending | None:
+    """A Pending update if the already-synced version `listed` was changed in place in Blink.
+
+    Only versions that are not final (in Blink or in git) are fetched again, so a pull costs at most one
+    extra API call per playbook branch that is being edited.
+    """
+    if listed.get("state") == FINAL_STATE and local_version_state(lp.dir, lp.meta, branch) == FINAL_STATE:
+        return None
+    v = fetch_version(ws_id, pid, branch, listed["version_id"])
+    if not changed_in_place(lp.dir, branch, v):
+        return None
+    return Pending(
+        pid,
+        branch,
+        listed["version_id"],
+        v.get("updated_at") or listed.get("created_at") or 0,
+        v.get("updated_by") or listed.get("created_by") or "",
+        "",
+        v.get("source") or listed.get("source") or "",
+        update=True,
+        doc=v,
+    )
+
+
 def cmd_pull(args):
     commit_mode = not (args.dry_run or args.no_commit)
     if commit_mode:
@@ -459,6 +526,11 @@ def cmd_pull(args):
                     unpublished.append(pid)
                 if branch_versions and last > max(x["version_id"] for x in branch_versions):
                     warnings.append(f"{remote_names[pid]}: local {b} v{last} is newer than anything in Blink")
+                synced = next((x for x in branch_versions if x["version_id"] == last), None) if last else None
+                if synced and pid in index:
+                    upd = check_in_place_update(ws_id, pid, b, synced, index[pid])
+                    if upd:
+                        pending.append(upd)
                 for x in branch_versions:
                     if x["version_id"] > last:
                         pending.append(
@@ -478,8 +550,7 @@ def cmd_pull(args):
         if args.dry_run:
             for n, pv in enumerate(pending, 1):
                 print(
-                    f"[{n}/{len(pending)}] {remote_names[pv.pid]}: {pv.branch} v{pv.version_id} "
-                    f"({pv.created_by}, {pv.source or 'n/a'})"
+                    f"[{n}/{len(pending)}] {remote_names[pv.pid]}: {label(pv)} ({pv.created_by}, {pv.source or 'n/a'})"
                 )
             for pid in unpublished:
                 print(f"unpublish: {remote_names[pid]}")
@@ -509,7 +580,7 @@ def cmd_pull(args):
             continue
 
         for n, pv in enumerate(pending, 1):
-            info(f"[{n}/{len(pending)}] {remote_names[pv.pid]}: {pv.branch} v{pv.version_id}")
+            info(f"[{n}/{len(pending)}] {remote_names[pv.pid]}: {label(pv)}")
             apply_version(ws_dir, ws_id, pv, index, args.no_verify)
             made[remote_names[pv.pid]] = made.get(remote_names[pv.pid], 0) + 1
         for pid in unpublished:
@@ -577,6 +648,11 @@ def drift_report(ws_filter: list[str] | None = None) -> list[str]:
             notes.append("draft differs from public")
         if packages_differ(d / "draft" / "package", d / "public" / "package"):
             notes.append("draft/package differs from public/package")
+        meta = read_json(d / "metadata.json") or {}
+        state = local_version_state(d, meta, "draft") if draft.exists() else None
+        if state and state != FINAL_STATE:
+            v = (meta.get("draft") or {}).get("version_id")
+            notes.append(f"draft v{v} is still open for editing in Blink ({state}); pull may update it in place")
         if notes:
             lines.append(f"  {rel(d)}: {'; '.join(notes)}")
     return (["unpublished work:"] + lines) if lines else []

@@ -66,3 +66,4 @@ def test_main(capsys):
 - `GET /workspace/{ws_id}/playbooks/{id}/versions` returns a bare list. `version_id` counts separately per branch, and `created_at` is in milliseconds.
 - `GET .../version/{branch}/{n}`: its `playbook` key is the YAML (stored in `playbook.yaml`). Everything else is stored in `full_playbook.json`.
 - `GET .../public` for a never-published playbook returns a placeholder with `version_id: 0`.
+- The latest draft has `state: active_edit` while it is open in the editor. Autosave and UI **Restore** rewrite it **in place**, keeping the same `version_id`. `pull` fetches any non-`signed` last-synced version again and commits a change as `<branch> v<n> (updated)`.
