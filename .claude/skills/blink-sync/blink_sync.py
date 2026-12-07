@@ -36,8 +36,12 @@ GENERATED_GLOBS = (
     ":(glob)workspaces/*/workspace.json",
     ":(glob)workspaces/*/playbooks/*/metadata.json",
     ":(glob)workspaces/*/playbooks/*/draft/playbook.yaml",
+    ":(glob)workspaces/*/playbooks/*/draft/full_playbook.json",
     ":(glob)workspaces/*/playbooks/*/public/playbook.yaml",
+    ":(glob)workspaces/*/playbooks/*/public/full_playbook.json",
 )
+# Generated files inside each <branch>/ folder.
+BRANCH_FILES = ("playbook.yaml", "full_playbook.json")
 # Fields copied from a version response into metadata.json, per branch.
 VERSION_FIELDS = (
     "name",
@@ -122,6 +126,14 @@ def api(method: str, path: str, ws: str | None = None, **kw):
         return api_call(method, path, ws=ws, retries=3, **kw)
     except BlinkError as e:
         die(str(e), 1)
+
+
+def version_doc(v: dict) -> dict:
+    """The version API response as stored in <branch>/full_playbook.json.
+
+    The `playbook` key is left out: it is stored verbatim, unescaped, in <branch>/playbook.yaml.
+    """
+    return {k: val for k, val in v.items() if k != "playbook"}
 
 
 def normalize_yaml(text: str | None) -> str:
@@ -292,7 +304,7 @@ def apply_version(ws_dir: Path, ws_id: str, pv: Pending, index: dict[str, LocalP
     local = index.get(pv.pid)
     meta = dict(local.meta) if local else {"id": pv.pid, "workspace_id": ws_id}
     yaml_text = normalize_yaml(v.get("playbook"))
-    check_for_tokens(yaml_text, f"{v.get('name')} {pv.branch} v{pv.version_id}")
+    check_for_tokens(json.dumps(v), f"{v.get('name')} {pv.branch} v{pv.version_id}")
 
     # The draft branch's name decides the folder; a published version never renames it.
     cur_dir = local.dir if local else None
@@ -316,7 +328,7 @@ def apply_version(ws_dir: Path, ws_id: str, pv: Pending, index: dict[str, LocalP
         if renamed and target.exists() and not cur_dir.exists():
             target.rename(cur_dir)
         back = cur_dir if renamed else pb_dir
-        for f in (back / "metadata.json", back / pv.branch / "playbook.yaml"):
+        for f in (back / "metadata.json", *(back / pv.branch / n for n in BRANCH_FILES)):
             if _in_head(f):
                 git("checkout", "-q", "HEAD", "--", rel(f), check=False)
             else:
@@ -336,6 +348,7 @@ def _in_head(f: Path) -> bool:
 def _write_and_commit(ws_dir: Path, pv: Pending, v: dict, meta: dict, pb_dir: Path, yaml_text: str, no_verify: bool):
     paths: list[str] = []
     write_text(pb_dir / pv.branch / "playbook.yaml", yaml_text)
+    write_json(pb_dir / pv.branch / "full_playbook.json", version_doc(v))
 
     block = {k: v.get(k) for k in VERSION_FIELDS}
     for k in ("tags", "used_connections", "used_subflows", "used_tables", "used_global_variables"):
@@ -352,7 +365,7 @@ def _write_and_commit(ws_dir: Path, pv: Pending, v: dict, meta: dict, pb_dir: Pa
     meta["has_published_version"] = bool(meta.get("public"))
     write_json(pb_dir / "metadata.json", meta)
 
-    paths += [rel(pb_dir / "metadata.json"), rel(pb_dir / pv.branch / "playbook.yaml")]
+    paths += [rel(pb_dir / "metadata.json")] + [rel(pb_dir / pv.branch / n) for n in BRANCH_FILES]
     name = v.get("name") or meta.get("name") or pv.pid
     commit(
         paths,
@@ -376,10 +389,11 @@ def remove_generated(ws_dir: Path, lp: LocalPlaybook, reason: str, no_verify: bo
     warnings = []
     paths = []
     for b in branches:
-        f = lp.dir / b / "playbook.yaml"
-        if f.exists():
-            f.unlink()
-            paths.append(rel(f))
+        for n in BRANCH_FILES:
+            f = lp.dir / b / n
+            if f.exists():
+                f.unlink()
+                paths.append(rel(f))
         lp.meta.pop(b, None)
     meta_path = lp.dir / "metadata.json"
     if reason == "removed":
@@ -483,8 +497,11 @@ def cmd_pull(args):
                         continue  # never published: /public returns a placeholder with version_id 0
                     lp = index.get(p["id"])
                     pb_dir = lp.dir if lp else playbook_dir_for(ws_dir, p.get("name"), p["id"], None)
-                    if write_text(pb_dir / b / "playbook.yaml", normalize_yaml(v.get("playbook"))):
-                        info(f"wrote {rel(pb_dir / b / 'playbook.yaml')} (uncommitted)")
+                    check_for_tokens(json.dumps(v), f"{p.get('name')} {b}")
+                    changed = write_text(pb_dir / b / "playbook.yaml", normalize_yaml(v.get("playbook")))
+                    changed |= write_json(pb_dir / b / "full_playbook.json", version_doc(v))
+                    if changed:
+                        info(f"wrote {rel(pb_dir / b)}/{{playbook.yaml,full_playbook.json}} (uncommitted)")
             info(
                 "--no-commit: files left uncommitted and metadata.json unchanged; "
                 "discard them (git checkout/clean) before the next normal pull"

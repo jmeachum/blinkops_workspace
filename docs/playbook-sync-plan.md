@@ -237,3 +237,9 @@ Checked against the live tenant (workspace `joshua.meachum@gmail.com`: 6 playboo
 - `blink_sync.py` now finds the repo root with `parents[3]`.
 - Tests import `from blink_context import make_context`; pytest's `pythonpath` points at the skill folder.
 - Paths in this document were updated to match.
+
+**Full version response stored (2026-12-07).** At the user's request, each commit now also writes `<branch>/full_playbook.json` next to `playbook.yaml`. It holds the response of `GET /workspace/{ws_id}/playbooks/{id}/version/{branch}/{version}`, minus the `playbook` key, which is already in `playbook.yaml` verbatim. It is written with sorted keys and indentation.
+- `full_playbook.json` counts as a generated file. It is committed together with each version, deleted on `removed` and `unpublished`, and restored on rollback.
+- `pull --no-commit` writes it too, from the `/draft` and `/public` responses.
+- The GitHub-token check now scans the whole response, not only the YAML.
+- Verified in a scratch clone: a full pull made 82 commits, each with `full_playbook.json`; a second pull made none; a simulated deletion removed both branches' `full_playbook.json`.

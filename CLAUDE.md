@@ -17,8 +17,10 @@ workspaces/<ws-slug>/
   playbooks/<playbook-slug>/
     metadata.json                    GENERATED  id, name, per-branch version_id/created_at/... (resume point)
     draft/playbook.yaml              GENERATED  the `playbook` key of the draft version, verbatim
+    draft/full_playbook.json         GENERATED  the rest of the version API response (GET .../version/{branch}/{n})
     draft/package/                   HAND-WRITTEN  Python the draft workflow pip-installs (optional)
     public/playbook.yaml             GENERATED  absent if never published
+    public/full_playbook.json        GENERATED  absent if never published
     public/package/                  HAND-WRITTEN  Python the published workflow pip-installs
 libs/<lib-name>/                     HAND-WRITTEN  shared packages, installed only by packages that depend on them
 .claude/skills/blink-sync/           the sync skill: blink_sync.py (CLI), blink_context.py (fake `context`), tests/

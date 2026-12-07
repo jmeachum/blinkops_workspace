@@ -6,7 +6,8 @@ description: Sync Blink (BlinkOps) playbooks into this git repo, one commit per 
 # Blink playbook sync
 
 `.claude/skills/blink-sync/blink_sync.py` mirrors the playbooks of a Blink tenant into
-`workspaces/<ws>/playbooks/<pb>/{draft,public}/playbook.yaml`. Every Blink version becomes one git commit.
+`workspaces/<ws>/playbooks/<pb>/{draft,public}/`. Each branch folder holds `playbook.yaml`, which is the `playbook` key
+of the version API response, verbatim. Next to it is `full_playbook.json`, the rest of that response with sorted keys. Every Blink version becomes one git commit.
 The full layout, release flow and rules are in the repo's `CLAUDE.md`; the design is in `docs/playbook-sync-plan.md`.
 It calls the API through `api_call()` from the `blink-api` skill and uses the same config:
 `BLINK_TENANT`, `BLINK_API_KEY` and `BLINK_WS_ID`, from the environment or the repo-root `.env`.
@@ -41,7 +42,7 @@ Exit codes: 0 ok, 1 API error or lint errors, 2 usage or precondition error.
 - **`pull` refuses to start** when something is staged or generated files are dirty. Don't work around this by staging, stashing or discarding the user's changes. Report it instead.
 - **Never use `--no-verify`** unless the user asks for it.
 - **`create --yes` publishes a playbook in the live tenant.** Confirm with the user first.
-- **Never edit generated files** (`playbook.yaml`, `metadata.json`, `workspace.json`). Change playbooks in the Blink UI, then `pull`. Hand-written code goes in `<branch>/package/` or `libs/`.
+- **Never edit generated files** (`playbook.yaml`, `full_playbook.json`, `metadata.json`, `workspace.json`). Change playbooks in the Blink UI, then `pull`. Hand-written code goes in `<branch>/package/` or `libs/`.
 
 ## Unit tests for playbook packages
 
@@ -50,6 +51,7 @@ Put tests in `<branch>/package/tests/`. pytest's `pythonpath` includes this skil
 ```python
 from blink_context import make_context, to_dict
 from hello_world import main
+
 
 def test_main(capsys):
     ctx = make_context(inputs={"Name": "Jon"}, steps={"S1": {"output": {"id": 7}}})
@@ -62,5 +64,5 @@ def test_main(capsys):
 ## API facts the sync relies on
 
 - `GET /workspace/{ws_id}/playbooks/{id}/versions` returns a bare list. `version_id` counts separately per branch, and `created_at` is in milliseconds.
-- `GET .../version/{branch}/{n}`: its `playbook` key is the YAML.
+- `GET .../version/{branch}/{n}`: its `playbook` key is the YAML (stored in `playbook.yaml`). Everything else is stored in `full_playbook.json`.
 - `GET .../public` for a never-published playbook returns a placeholder with `version_id: 0`.

@@ -1,6 +1,6 @@
 # Session prompts
 
-These are the prompts used in the Claude Code session (2026-12-06) that produced the `blink-sync` skill, `CLAUDE.md`, and [playbook-sync-plan.md](playbook-sync-plan.md).
+These are the prompts used in the Claude Code session (2026-12-06 to 2026-12-07) that produced the `blink-sync` skill, `CLAUDE.md`, and [playbook-sync-plan.md](../playbook-sync-plan.md).
 They are listed in order and quoted verbatim, typos included.
 Feedback given when a plan was rejected, and answers to Claude's clarifying questions, are included because they shaped the design.
 
@@ -79,3 +79,15 @@ Feedback given when a plan was rejected, and answers to Claude's clarifying ques
 ## 12. This file
 
 > create a new file in docs directory and output all of the prompts I used in this session
+
+## 13. Store the full version response
+
+> adjust the sync process to pull and use the response from https://m3680.app.blinkops.com/api/v1/workspace/{ws_id}/playbooks/{id}/version/{branch}/{version} endpoint and sttore that alongside the yaml file
+
+## 14. Rename the response file
+
+> instead of version.json use full_playbook.json
+
+## 15. Update this file
+
+> add the latest prompts that were used in this session to @docs/session-prompts/prompts-playbook-sync.md
