@@ -27,3 +27,4 @@ workflow:
           code: |-
             print("hello " + context.inputs.Name)
             print(context.steps.S2.output)
+            print("Test adding mock output")
