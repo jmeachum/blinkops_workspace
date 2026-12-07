@@ -21,7 +21,6 @@ workflow:
       - action: core.pythonV2
         id: S4
         name: Print hello world using Python
-        mock_output_enabled: true
         selected_mock_output_state: completed
         inputs:
           cli_version: 3.13.9
