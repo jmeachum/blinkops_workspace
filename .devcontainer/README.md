@@ -25,7 +25,7 @@ to the `Dockerfile` and rebuild.
 | Pinned base images | by digest |
 | Verified Claude Code package | apt signing key fingerprint checked at build |
 | Claude Code policy | bypass-permissions mode disabled, common secret files denied |
-| Egress allowlist | internal-only network, outbound HTTP(S) only via the `proxy` service |
+| Egress allowlist | internal-only network, outbound HTTP(S) only via the `proxy` service (plus CDP to host Chrome via `cdp-relay`, see below) |
 
 ## Network egress
 
@@ -48,6 +48,59 @@ about 3 seconds, so no rebuild is needed.
 docker ps --filter name=proxy --format '{{.Names}}'   # find the container
 docker logs -f <proxy-container-name>
 ```
+
+## Chrome DevTools MCP
+
+`.mcp.json` defines a `chrome-devtools` MCP server
+([chrome-devtools-mcp](https://github.com/ChromeDevTools/chrome-devtools-mcp))
+that drives a Chrome window on your Mac over the Chrome DevTools Protocol (CDP).
+
+How the connection works:
+
+```
+dev ──► cdp-relay 172.29.92.10:9222 ──► host.docker.internal:9222 ──► Chrome on the Mac
+```
+
+- `cdp-relay` is a socat sidecar on the `internal` network, with a fixed IP.
+  It is also on the `egress` network, so it can reach the host.
+- The fixed IP is needed because Chrome rejects CDP requests whose `Host`
+  header is a name other than `localhost`, but accepts an IP address.
+  `CHROME_CDP_URL` in `docker-compose.yml` passes that IP to `.mcp.json`.
+- The server is installed in the image from the lockfile in
+  [`chrome-devtools-mcp/`](chrome-devtools-mcp/), and started by
+  [`chrome-devtools-mcp/launch.sh`](chrome-devtools-mcp/launch.sh). On the
+  host, the same script runs the same version with `npx` and connects to
+  `http://127.0.0.1:9222`.
+- Usage statistics, CrUX lookups and `file:` navigations are turned off in
+  `.mcp.json`.
+- To upgrade, change the version in `chrome-devtools-mcp/package.json` and
+  `launch.sh`, run `npm install --package-lock-only --ignore-scripts` in that
+  folder, then rebuild.
+
+**Start Chrome on the Mac** with a debugging port and a separate profile.
+Chrome 136 and later ignore `--remote-debugging-port` when it uses your
+default profile:
+
+```sh
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
+  --remote-debugging-port=9222 \
+  --user-data-dir="$HOME/.chrome-cdp-profile" \
+  --no-first-run --no-default-browser-check
+```
+
+- This starts a second Chrome instance alongside your normal one.
+- Check that the port is open with `curl -s http://127.0.0.1:9222/json/version`.
+- Quit that Chrome window when you are done.
+- Then, in the container, run `/mcp` in Claude Code to check that
+  `chrome-devtools` is connected.
+
+**Limits:**
+
+- While this Chrome is running, code in the container can make it open any URL
+  with your Mac's network access, bypassing the egress allowlist. It can also
+  read whatever is in that profile.
+- Use the dedicated profile only. Do not sign in to accounts you would not
+  hand to the container.
 
 ## Git hooks
 
@@ -144,7 +197,7 @@ env -u SSH_AUTH_SOCK code .
 - **Base images:** get the new digest with
   `docker buildx imagetools inspect python:3.13-slim-trixie`, then edit the
   `Dockerfile`. Do the same for `ghcr.io/astral-sh/uv:<version>`, and for
-  `debian:trixie-slim` in `proxy/Dockerfile`.
+  `debian:trixie-slim` in `proxy/Dockerfile` and `cdp-relay/Dockerfile`.
 - **Claude Code CLI:** auto-update is off. It comes from the `stable` apt channel
   at build time. To update it, run this on the host, then **Rebuild Container**:
 

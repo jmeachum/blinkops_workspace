@@ -23,6 +23,7 @@ import os
 import re
 import shlex
 import sys
+import time
 import urllib.parse
 
 try:
@@ -240,12 +241,79 @@ def fill_path(path, ws):
     return path if path.startswith("/") else "/" + path
 
 
-def request(args, method, path, q=None, body=None, params=None, min_timeout=None):
-    cfg = load_settings()
-    url = base_url(cfg) + fill_path(path, args.ws or cfg.BLINK_WS_ID)
+class BlinkError(Exception):
+    """An HTTP or network failure from api_call. `status` is None for network errors."""
+
+    def __init__(self, message, status=None, body=""):
+        super().__init__(message)
+        self.status = status
+        self.body = body
+
+
+RETRY_STATUSES = {429, 500, 502, 503, 504}
+IDEMPOTENT_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+
+def build_url(cfg: Settings, path, ws=None, q=None, params=None):
+    """Return (url, query params) for a request; {ws_id} is filled from ws or BLINK_WS_ID."""
+    url = base_url(cfg) + fill_path(path, ws or cfg.BLINK_WS_ID)
     qp = dict(params or {})
     if q is not None:
         qp["q"] = json.dumps(q, separators=(",", ":"))
+    return url, qp
+
+
+def api_call(method, path, ws=None, q=None, body=None, params=None, timeout=None, retries=0):
+    """Send one request and return the parsed JSON (or text). Raises BlinkError on failure.
+
+    retries: extra attempts, with exponential backoff, on 429/5xx and network errors.
+    Only idempotent methods are retried, so a create is never sent twice.
+    """
+    cfg = load_settings()
+    url, qp = build_url(cfg, path, ws, q, params)
+    headers = {
+        "Accept": "application/json",
+        "BLINK-API-KEY": cfg.BLINK_API_KEY.get_secret_value(),
+    }
+    attempts = 1 + (retries if method.upper() in IDEMPOTENT_METHODS else 0)
+    for attempt in range(attempts):
+        last = attempt == attempts - 1
+        try:
+            r = requests.request(
+                method, url, params=qp, json=body, headers=headers, timeout=timeout or cfg.api_timeout
+            )
+        except requests.exceptions.ProxyError as e:
+            hint = ""
+            if "403" in str(e):
+                hint = (
+                    f"\n  egress proxy refused the host: add '{urllib.parse.urlsplit(url).hostname}' to "
+                    ".devcontainer/proxy/allowed-domains.txt on the HOST (read-only in container)"
+                )
+            raise BlinkError(f"network error: proxy refused connection{hint}") from e
+        except requests.exceptions.RequestException as e:
+            if last:
+                raise BlinkError(f"network error: {e}") from e
+            time.sleep(2**attempt)
+            continue
+
+        log.debug("%s %s -> %s", method, r.url, r.status_code)
+        if r.status_code in RETRY_STATUSES and not last:
+            time.sleep(2**attempt)
+            continue
+        if not r.ok:
+            hint = ""
+            if r.status_code == 401:
+                hint = " (bad/missing BLINK_API_KEY, or BLINK_TENANT isn't the tenant that issued the key)"
+            raise BlinkError(f"HTTP {r.status_code} {r.reason}{hint}\n{r.text}", r.status_code, r.text)
+        try:
+            return r.json()
+        except ValueError:
+            return r.text
+
+
+def request(args, method, path, q=None, body=None, params=None, min_timeout=None):
+    cfg = load_settings()
+    url, qp = build_url(cfg, path, args.ws, q, params)
 
     if args.dry_run:
         prep = requests.Request(method, url, params=qp, json=body).prepare()
@@ -275,39 +343,17 @@ def request(args, method, path, q=None, body=None, params=None, min_timeout=None
         )
         return
 
-    headers = {
-        "Accept": "application/json",
-        "BLINK-API-KEY": cfg.BLINK_API_KEY.get_secret_value(),
-    }
     timeout = args.http_timeout or cfg.api_timeout
     if min_timeout:
         timeout = max(timeout, min_timeout)
     try:
-        r = requests.request(
-            method, url, params=qp, json=body, headers=headers, timeout=timeout
-        )
-    except requests.exceptions.ProxyError as e:
-        hint = ""
-        if "403" in str(e):
-            hint = (
-                f"\n  egress proxy refused the host: add '{urllib.parse.urlsplit(url).hostname}' to "
-                ".devcontainer/proxy/allowed-domains.txt on the HOST (read-only in container)"
-            )
-        die(f"network error: proxy refused connection{hint}", 1)
-    except requests.exceptions.RequestException as e:
-        die(f"network error: {e}", 1)
-
-    log.debug("%s %s -> %s", method, r.url, r.status_code)
-    if not r.ok:
-        hint = ""
-        if r.status_code == 401:
-            hint = " (bad/missing BLINK_API_KEY, or BLINK_TENANT isn't the tenant that issued the key)"
-        print(f"HTTP {r.status_code} {r.reason}{hint}\n{r.text}", file=sys.stderr)
+        result = api_call(method, path, args.ws, q, body, params, timeout)
+    except BlinkError as e:
+        if e.status is None:
+            die(str(e), 1)
+        print(str(e), file=sys.stderr)
         sys.exit(1)
-    try:
-        print(json.dumps(r.json(), indent=2))
-    except ValueError:
-        print(r.text)
+    print(result if isinstance(result, str) else json.dumps(result, indent=2))
 
 
 def rql(args, default_limit=None):

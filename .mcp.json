@@ -3,6 +3,16 @@
 		"BlinkOps Documentation": {
 			"type": "http",
 			"url": "https://docs.blinkops.com/mcp"
+		},
+		"chrome-devtools": {
+			"type": "stdio",
+			"command": ".devcontainer/chrome-devtools-mcp/launch.sh",
+			"args": [
+				"--browserUrl=${CHROME_CDP_URL:-http://127.0.0.1:9222}",
+				"--no-usage-statistics",
+				"--no-performance-crux",
+				"--no-file-navigations"
+			]
 		}
 	}
 }

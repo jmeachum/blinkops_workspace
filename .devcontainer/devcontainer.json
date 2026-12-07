@@ -6,7 +6,7 @@
   // docker-compose.yml. Allowed domains are in proxy/allowed-domains.txt.
   "dockerComposeFile": "docker-compose.yml",
   "service": "dev",
-  "runServices": ["dev", "proxy"],
+  "runServices": ["dev", "proxy", "cdp-relay"],
   "shutdownAction": "stopCompose",
 
   // Runs on the host before the container starts. Builds the dev image
@@ -27,6 +27,11 @@
   "remoteEnv": {
     "SSH_AUTH_SOCK": "",
     "GPG_AGENT_INFO": ""
+  },
+
+  // Add gh cli install
+  "features": {
+    "ghcr.io/devcontainers/features/github-cli:1": {}
   },
 
   // Never forward auto-detected ports.
