@@ -27,8 +27,3 @@ workflow:
           code: |-
             print("hello " + context.inputs.Name)
             print(context.steps.S2.output)
-      - action: salesforce.GetUser
-        id: S6
-        name: Get User
-        mock_output_enabled: true
-        selected_mock_output_state: completed
