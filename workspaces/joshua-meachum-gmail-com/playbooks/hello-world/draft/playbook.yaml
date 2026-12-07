@@ -26,4 +26,3 @@ workflow:
           code: |-
             print("hello " + context.inputs.Name)
             print(context.steps.S2.output)
-            print("Unpublished change")
