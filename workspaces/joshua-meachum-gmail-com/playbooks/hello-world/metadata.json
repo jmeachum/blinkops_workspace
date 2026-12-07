@@ -2,23 +2,23 @@
   "draft": {
     "active": false,
     "automation_type": "on_demand",
-    "created_at": 1796655989799,
+    "created_at": 1796656222665,
     "created_by": "joshua.meachum@gmail.com",
     "name": "Hello World",
     "pack_id": "14f7e7c1-e937-46e7-acd0-911e04d24dc4",
     "runner": "",
-    "source": "manual",
-    "state": "signed",
+    "source": "autosave",
+    "state": "active_edit",
     "tags": [
       "Demo",
       "Hello World"
     ],
-    "updated_at": 1796655989811,
+    "updated_at": 1796656222665,
     "used_connections": [],
     "used_global_variables": [],
     "used_subflows": [],
     "used_tables": [],
-    "version_id": 13
+    "version_id": 14
   },
   "has_published_version": true,
   "id": "031f56ee-e369-4dd7-bc5b-e5b9eeef32d9",
