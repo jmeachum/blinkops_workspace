@@ -429,6 +429,7 @@ def test_create_requires_confirmation(blink, yaml_file):
 
 def test_create_posts_then_pulls_that_playbook(blink, yaml_file, monkeypatch, capsys):
     pulled = []
+    monkeypatch.setattr(bs, "check_preconditions", lambda: None)  # git state is covered elsewhere; CI is detached
     monkeypatch.setattr(bs, "cmd_pull", pulled.append)
     bs.cmd_create(create_args(yaml_file, yes=True, ws="ws9"))
     assert blink.posts[0][1]["name"] == "New"
@@ -438,6 +439,7 @@ def test_create_posts_then_pulls_that_playbook(blink, yaml_file, monkeypatch, ca
 
 def test_create_without_returned_id_skips_pull(blink, yaml_file, monkeypatch, capsys):
     blink.created_id = None
+    monkeypatch.setattr(bs, "check_preconditions", lambda: None)  # CI checks out a detached HEAD
     monkeypatch.setattr(bs, "cmd_pull", lambda a: pytest.fail("should not pull"))
     bs.cmd_create(create_args(yaml_file, yes=True))
     assert "id=None" in capsys.readouterr().out
