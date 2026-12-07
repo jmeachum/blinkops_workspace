@@ -1,0 +1,132 @@
+{
+  "actions": [
+    {
+      "action_full_name": "core.bash",
+      "collection_icon_uri": "",
+      "collection_name": "bash",
+      "full_name": "Bash",
+      "id": "7ecbf839-fbc7-487b-b81b-2d20a5ebd4c8",
+      "name": "Bash"
+    },
+    {
+      "action_full_name": "core.pythonV2",
+      "collection_icon_uri": "",
+      "collection_name": "python",
+      "full_name": "Python",
+      "id": "cf5ee7e0-6588-4369-9f2d-e2952ac91744",
+      "name": "Python"
+    },
+    {
+      "action_full_name": "core.bash",
+      "collection_icon_uri": "",
+      "collection_name": "bash",
+      "full_name": "Bash",
+      "id": "7ecbf839-fbc7-487b-b81b-2d20a5ebd4c8",
+      "name": "Bash"
+    },
+    {
+      "action_full_name": "core.pythonV2",
+      "collection_icon_uri": "",
+      "collection_name": "python",
+      "full_name": "Python",
+      "id": "cf5ee7e0-6588-4369-9f2d-e2952ac91744",
+      "name": "Python"
+    }
+  ],
+  "active": false,
+  "analyst_copilot_workflow": false,
+  "automation_origin_id": null,
+  "automation_type": "on_demand",
+  "branch": "draft",
+  "branched_from": 0,
+  "created_at": 1796655989799,
+  "created_by": "joshua.meachum@gmail.com",
+  "custom_timeout": 0,
+  "deleted": null,
+  "display_settings": {
+    "description": "",
+    "display_as_html": false,
+    "icon": "s3-icons://icons/blink.svg",
+    "name": ""
+  },
+  "execution_rate_limit": {
+    "limit": 0,
+    "period_minutes": 0
+  },
+  "has_published_version": false,
+  "icon": "s3-icons://icons/blink.svg",
+  "id": "031f56ee-e369-4dd7-bc5b-e5b9eeef32d9",
+  "inputs_outputs_signature": "{\"inputs\":[{\"name\":\"Name\",\"type\":\"text\"}],\"outputs\":[]}",
+  "is_icon_selected_by_user": false,
+  "is_otb": false,
+  "is_published": false,
+  "is_request": false,
+  "max_concurrency_level": 0,
+  "name": "Hello World",
+  "notification_emails": "",
+  "pack": {
+    "actions": [
+      "bash",
+      "python",
+      "core",
+      "slack",
+      "internal",
+      "file and system utilities",
+      "github",
+      "terraform",
+      "aws",
+      "email",
+      "array utilities",
+      "utilities",
+      "aws iam identity center"
+    ],
+    "created_at": 1795720957035,
+    "created_by": "c8062a53-a451-44a0-8713-f909e4b6e223@service-accounts.blinkops.com",
+    "deployed_from_other_ws_at": 0,
+    "deployed_from_ws_name": "",
+    "description": "",
+    "display_name": "Home",
+    "full_name": "joshua_meachum_gmail_com-home",
+    "has_replica_connection_mapping": false,
+    "id": "14f7e7c1-e937-46e7-acd0-911e04d24dc4",
+    "is_replica_connections_valid": false,
+    "link_type": "unshared",
+    "name": "home",
+    "primary_pack_id": {
+      "String": "",
+      "Valid": false
+    },
+    "tags": null,
+    "tenant_id": "60467ecc-46e0-4afc-a37c-ad7573a62758",
+    "updated_at": 1796158179269,
+    "updated_by": "joshua.meachum@gmail.com",
+    "workspace_id": "2f31d9a5-5a46-4906-bf5c-66ff6b1c9ded"
+  },
+  "pack_id": "14f7e7c1-e937-46e7-acd0-911e04d24dc4",
+  "playbook_to_run_on_error": "",
+  "playbook_version_generation_id": 1,
+  "playbook_version_id": "13419fb0-a744-4522-8a54-f3387327ea47",
+  "runner": "",
+  "show_description_on_canvas": false,
+  "source": "manual",
+  "state": "signed",
+  "step_transition_limit": 0,
+  "tags": [
+    "Demo",
+    "Hello World"
+  ],
+  "tenant_id": "60467ecc-46e0-4afc-a37c-ad7573a62758",
+  "updated_at": 1796655989811,
+  "updated_by": "joshua.meachum@gmail.com",
+  "used_connections": [],
+  "used_global_variables": [],
+  "used_subflows": [],
+  "used_tables": null,
+  "version": "",
+  "version_id": 13,
+  "wizard_id": {
+    "String": "",
+    "Valid": false
+  },
+  "workspace_id": "2f31d9a5-5a46-4906-bf5c-66ff6b1c9ded"
+}

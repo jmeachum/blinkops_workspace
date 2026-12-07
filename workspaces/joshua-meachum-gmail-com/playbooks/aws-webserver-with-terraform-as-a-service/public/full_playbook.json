@@ -1,0 +1,517 @@
+{
+  "actions": [
+    {
+      "action_full_name": "internal.ifCondition",
+      "collection_icon_uri": "",
+      "collection_name": "core",
+      "full_name": "Core",
+      "id": "023b29d0-6476-4a29-aba9-a36ed86fc224",
+      "name": "Core"
+    },
+    {
+      "action_full_name": "internal.ifTrueBranch",
+      "collection_icon_uri": "",
+      "collection_name": "",
+      "full_name": "",
+      "id": "",
+      "name": ""
+    },
+    {
+      "action_full_name": "system.AskQuestionViaSlack",
+      "collection_icon_uri": "",
+      "collection_name": "slack",
+      "full_name": "Slack",
+      "id": "98fe5064-fbb2-5ae5-ad68-620ffdb23f2e",
+      "name": "Slack"
+    },
+    {
+      "action_full_name": "internal.ifCondition",
+      "collection_icon_uri": "",
+      "collection_name": "core",
+      "full_name": "Core",
+      "id": "023b29d0-6476-4a29-aba9-a36ed86fc224",
+      "name": "Core"
+    },
+    {
+      "action_full_name": "internal.ifTrueBranch",
+      "collection_icon_uri": "",
+      "collection_name": "",
+      "full_name": "",
+      "id": "",
+      "name": ""
+    },
+    {
+      "action_full_name": "internal.EndRun",
+      "collection_icon_uri": "",
+      "collection_name": "internal",
+      "full_name": "Internal",
+      "id": "7bf65264-b089-47d1-9f51-85f528101579",
+      "name": "Internal"
+    },
+    {
+      "action_full_name": "internal.ifFalseBranch",
+      "collection_icon_uri": "",
+      "collection_name": "",
+      "full_name": "",
+      "id": "",
+      "name": ""
+    },
+    {
+      "action_full_name": "internal.ifFalseBranch",
+      "collection_icon_uri": "",
+      "collection_name": "",
+      "full_name": "",
+      "id": "",
+      "name": ""
+    },
+    {
+      "action_full_name": "core.create_working_directory",
+      "collection_icon_uri": "",
+      "collection_name": "file_system_utilities",
+      "full_name": "File And System Utilities",
+      "id": "bccec68b-d6ea-4fab-b0e8-246d94e4bd62",
+      "name": "File And System Utilities"
+    },
+    {
+      "action_full_name": "github.github_gitclone",
+      "collection_icon_uri": "",
+      "collection_name": "github",
+      "full_name": "GitHub",
+      "id": "3ff03333-cfe2-5f3b-9d97-c44994d9516b",
+      "name": "GitHub"
+    },
+    {
+      "action_full_name": "core.terraform",
+      "collection_icon_uri": "",
+      "collection_name": "terraform",
+      "full_name": "Terraform",
+      "id": "d01bbaee-7543-44d9-9217-0c8d5666e738",
+      "name": "Terraform"
+    },
+    {
+      "action_full_name": "core.aws",
+      "collection_icon_uri": "",
+      "collection_name": "aws",
+      "full_name": "AWS",
+      "id": "9566c74d-1003-7c4d-7bbb-0407d1e2c649",
+      "name": "AWS"
+    },
+    {
+      "action_full_name": "core.terraform",
+      "collection_icon_uri": "",
+      "collection_name": "terraform",
+      "full_name": "Terraform",
+      "id": "d01bbaee-7543-44d9-9217-0c8d5666e738",
+      "name": "Terraform"
+    },
+    {
+      "action_full_name": "core.aws",
+      "collection_icon_uri": "",
+      "collection_name": "aws",
+      "full_name": "AWS",
+      "id": "9566c74d-1003-7c4d-7bbb-0407d1e2c649",
+      "name": "AWS"
+    },
+    {
+      "action_full_name": "internal.ifCondition",
+      "collection_icon_uri": "",
+      "collection_name": "core",
+      "full_name": "Core",
+      "id": "023b29d0-6476-4a29-aba9-a36ed86fc224",
+      "name": "Core"
+    },
+    {
+      "action_full_name": "internal.ifTrueBranch",
+      "collection_icon_uri": "",
+      "collection_name": "",
+      "full_name": "",
+      "id": "",
+      "name": ""
+    },
+    {
+      "action_full_name": "internal.SetVariables",
+      "collection_icon_uri": "",
+      "collection_name": "core",
+      "full_name": "Core",
+      "id": "023b29d0-6476-4a29-aba9-a36ed86fc224",
+      "name": "Core"
+    },
+    {
+      "action_full_name": "internal.for",
+      "collection_icon_uri": "",
+      "collection_name": "core",
+      "full_name": "Core",
+      "id": "023b29d0-6476-4a29-aba9-a36ed86fc224",
+      "name": "Core"
+    },
+    {
+      "action_full_name": "system.AskQuestionViaEmailV2",
+      "collection_icon_uri": "",
+      "collection_name": "email",
+      "full_name": "Email",
+      "id": "7f26f0ed-d75f-4e85-ad14-e3dd458097a8",
+      "name": "Email"
+    },
+    {
+      "action_full_name": "internal.ifCondition",
+      "collection_icon_uri": "",
+      "collection_name": "core",
+      "full_name": "Core",
+      "id": "023b29d0-6476-4a29-aba9-a36ed86fc224",
+      "name": "Core"
+    },
+    {
+      "action_full_name": "internal.ifTrueBranch",
+      "collection_icon_uri": "",
+      "collection_name": "",
+      "full_name": "",
+      "id": "",
+      "name": ""
+    },
+    {
+      "action_full_name": "internal.append_list",
+      "collection_icon_uri": "",
+      "collection_name": "array_utilities",
+      "full_name": "Array Utilities",
+      "id": "a7ec02da-57df-479e-a76a-7f010aa3ff5c",
+      "name": "Array Utilities"
+    },
+    {
+      "action_full_name": "internal.ifFalseBranch",
+      "collection_icon_uri": "",
+      "collection_name": "",
+      "full_name": "",
+      "id": "",
+      "name": ""
+    },
+    {
+      "action_full_name": "internal.append_list",
+      "collection_icon_uri": "",
+      "collection_name": "array_utilities",
+      "full_name": "Array Utilities",
+      "id": "a7ec02da-57df-479e-a76a-7f010aa3ff5c",
+      "name": "Array Utilities"
+    },
+    {
+      "action_full_name": "internal.print",
+      "collection_icon_uri": "",
+      "collection_name": "utilities",
+      "full_name": "Utilities",
+      "id": "1fb29fe5-fedc-432a-bf2e-f3b5f9504ff0",
+      "name": "Utilities"
+    },
+    {
+      "action_full_name": "internal.ifFalseBranch",
+      "collection_icon_uri": "",
+      "collection_name": "",
+      "full_name": "",
+      "id": "",
+      "name": ""
+    },
+    {
+      "action_full_name": "internal.ifCondition",
+      "collection_icon_uri": "",
+      "collection_name": "core",
+      "full_name": "Core",
+      "id": "023b29d0-6476-4a29-aba9-a36ed86fc224",
+      "name": "Core"
+    },
+    {
+      "action_full_name": "internal.ifTrueBranch",
+      "collection_icon_uri": "",
+      "collection_name": "",
+      "full_name": "",
+      "id": "",
+      "name": ""
+    },
+    {
+      "action_full_name": "system.AskQuestionViaSlack",
+      "collection_icon_uri": "",
+      "collection_name": "slack",
+      "full_name": "Slack",
+      "id": "98fe5064-fbb2-5ae5-ad68-620ffdb23f2e",
+      "name": "Slack"
+    },
+    {
+      "action_full_name": "internal.ifCondition",
+      "collection_icon_uri": "",
+      "collection_name": "core",
+      "full_name": "Core",
+      "id": "023b29d0-6476-4a29-aba9-a36ed86fc224",
+      "name": "Core"
+    },
+    {
+      "action_full_name": "internal.ifTrueBranch",
+      "collection_icon_uri": "",
+      "collection_name": "",
+      "full_name": "",
+      "id": "",
+      "name": ""
+    },
+    {
+      "action_full_name": "internal.EndRun",
+      "collection_icon_uri": "",
+      "collection_name": "internal",
+      "full_name": "Internal",
+      "id": "7bf65264-b089-47d1-9f51-85f528101579",
+      "name": "Internal"
+    },
+    {
+      "action_full_name": "internal.ifFalseBranch",
+      "collection_icon_uri": "",
+      "collection_name": "",
+      "full_name": "",
+      "id": "",
+      "name": ""
+    },
+    {
+      "action_full_name": "internal.ifFalseBranch",
+      "collection_icon_uri": "",
+      "collection_name": "",
+      "full_name": "",
+      "id": "",
+      "name": ""
+    },
+    {
+      "action_full_name": "core.create_working_directory",
+      "collection_icon_uri": "",
+      "collection_name": "file_system_utilities",
+      "full_name": "File And System Utilities",
+      "id": "bccec68b-d6ea-4fab-b0e8-246d94e4bd62",
+      "name": "File And System Utilities"
+    },
+    {
+      "action_full_name": "github.github_gitclone",
+      "collection_icon_uri": "",
+      "collection_name": "github",
+      "full_name": "GitHub",
+      "id": "3ff03333-cfe2-5f3b-9d97-c44994d9516b",
+      "name": "GitHub"
+    },
+    {
+      "action_full_name": "core.terraform",
+      "collection_icon_uri": "",
+      "collection_name": "terraform",
+      "full_name": "Terraform",
+      "id": "d01bbaee-7543-44d9-9217-0c8d5666e738",
+      "name": "Terraform"
+    },
+    {
+      "action_full_name": "core.aws",
+      "collection_icon_uri": "",
+      "collection_name": "aws",
+      "full_name": "AWS",
+      "id": "9566c74d-1003-7c4d-7bbb-0407d1e2c649",
+      "name": "AWS"
+    },
+    {
+      "action_full_name": "core.terraform",
+      "collection_icon_uri": "",
+      "collection_name": "terraform",
+      "full_name": "Terraform",
+      "id": "d01bbaee-7543-44d9-9217-0c8d5666e738",
+      "name": "Terraform"
+    },
+    {
+      "action_full_name": "core.aws",
+      "collection_icon_uri": "",
+      "collection_name": "aws",
+      "full_name": "AWS",
+      "id": "9566c74d-1003-7c4d-7bbb-0407d1e2c649",
+      "name": "AWS"
+    },
+    {
+      "action_full_name": "internal.ifCondition",
+      "collection_icon_uri": "",
+      "collection_name": "core",
+      "full_name": "Core",
+      "id": "023b29d0-6476-4a29-aba9-a36ed86fc224",
+      "name": "Core"
+    },
+    {
+      "action_full_name": "internal.ifTrueBranch",
+      "collection_icon_uri": "",
+      "collection_name": "",
+      "full_name": "",
+      "id": "",
+      "name": ""
+    },
+    {
+      "action_full_name": "internal.SetVariables",
+      "collection_icon_uri": "",
+      "collection_name": "core",
+      "full_name": "Core",
+      "id": "023b29d0-6476-4a29-aba9-a36ed86fc224",
+      "name": "Core"
+    },
+    {
+      "action_full_name": "internal.for",
+      "collection_icon_uri": "",
+      "collection_name": "core",
+      "full_name": "Core",
+      "id": "023b29d0-6476-4a29-aba9-a36ed86fc224",
+      "name": "Core"
+    },
+    {
+      "action_full_name": "system.AskQuestionViaEmailV2",
+      "collection_icon_uri": "",
+      "collection_name": "email",
+      "full_name": "Email",
+      "id": "7f26f0ed-d75f-4e85-ad14-e3dd458097a8",
+      "name": "Email"
+    },
+    {
+      "action_full_name": "internal.ifCondition",
+      "collection_icon_uri": "",
+      "collection_name": "core",
+      "full_name": "Core",
+      "id": "023b29d0-6476-4a29-aba9-a36ed86fc224",
+      "name": "Core"
+    },
+    {
+      "action_full_name": "internal.ifTrueBranch",
+      "collection_icon_uri": "",
+      "collection_name": "",
+      "full_name": "",
+      "id": "",
+      "name": ""
+    },
+    {
+      "action_full_name": "internal.append_list",
+      "collection_icon_uri": "",
+      "collection_name": "array_utilities",
+      "full_name": "Array Utilities",
+      "id": "a7ec02da-57df-479e-a76a-7f010aa3ff5c",
+      "name": "Array Utilities"
+    },
+    {
+      "action_full_name": "internal.ifFalseBranch",
+      "collection_icon_uri": "",
+      "collection_name": "",
+      "full_name": "",
+      "id": "",
+      "name": ""
+    },
+    {
+      "action_full_name": "internal.append_list",
+      "collection_icon_uri": "",
+      "collection_name": "array_utilities",
+      "full_name": "Array Utilities",
+      "id": "a7ec02da-57df-479e-a76a-7f010aa3ff5c",
+      "name": "Array Utilities"
+    },
+    {
+      "action_full_name": "internal.print",
+      "collection_icon_uri": "",
+      "collection_name": "utilities",
+      "full_name": "Utilities",
+      "id": "1fb29fe5-fedc-432a-bf2e-f3b5f9504ff0",
+      "name": "Utilities"
+    },
+    {
+      "action_full_name": "internal.ifFalseBranch",
+      "collection_icon_uri": "",
+      "collection_name": "",
+      "full_name": "",
+      "id": "",
+      "name": ""
+    }
+  ],
+  "active": false,
+  "analyst_copilot_workflow": false,
+  "automation_origin_id": null,
+  "automation_type": "on_demand",
+  "branch": "public",
+  "branched_from": 19,
+  "created_at": 1796002467866,
+  "created_by": "joshua.meachum@gmail.com",
+  "custom_timeout": 0,
+  "deleted": null,
+  "display_settings": {
+    "description": "",
+    "display_as_html": false,
+    "icon": "s3-icons://icons/terraform.svg",
+    "name": ""
+  },
+  "execution_rate_limit": {
+    "limit": 0,
+    "period_minutes": 0
+  },
+  "has_published_version": false,
+  "icon": "s3-icons://icons/terraform.svg",
+  "id": "31f72f25-2817-401e-9052-957d4c820517",
+  "inputs_outputs_signature": "{\"inputs\":[{\"name\":\"instance_type\",\"type\":\"single-select\"},{\"name\":\"reason\",\"type\":\"text\"}],\"outputs\":[]}",
+  "is_icon_selected_by_user": true,
+  "is_otb": false,
+  "is_published": false,
+  "is_request": false,
+  "max_concurrency_level": 0,
+  "name": "AWS webserver with Terraform as a service",
+  "notification_emails": "joshua.meachum@gmail.com",
+  "pack": {
+    "actions": [
+      "bash",
+      "python",
+      "core",
+      "slack",
+      "internal",
+      "file and system utilities",
+      "github",
+      "terraform",
+      "aws",
+      "email",
+      "array utilities",
+      "utilities",
+      "aws iam identity center"
+    ],
+    "created_at": 1795720957035,
+    "created_by": "c8062a53-a451-44a0-8713-f909e4b6e223@service-accounts.blinkops.com",
+    "deployed_from_other_ws_at": 0,
+    "deployed_from_ws_name": "",
+    "description": "",
+    "display_name": "Home",
+    "full_name": "joshua_meachum_gmail_com-home",
+    "has_replica_connection_mapping": false,
+    "id": "14f7e7c1-e937-46e7-acd0-911e04d24dc4",
+    "is_replica_connections_valid": false,
+    "link_type": "unshared",
+    "name": "home",
+    "primary_pack_id": {
+      "String": "",
+      "Valid": false
+    },
+    "tags": null,
+    "tenant_id": "60467ecc-46e0-4afc-a37c-ad7573a62758",
+    "updated_at": 1796158179269,
+    "updated_by": "joshua.meachum@gmail.com",
+    "workspace_id": "2f31d9a5-5a46-4906-bf5c-66ff6b1c9ded"
+  },
+  "pack_id": "14f7e7c1-e937-46e7-acd0-911e04d24dc4",
+  "playbook_to_run_on_error": "",
+  "playbook_version_generation_id": 1,
+  "playbook_version_id": "566beb0b-b014-4bc6-94de-318c4fff3331",
+  "runner": "",
+  "show_description_on_canvas": false,
+  "source": "",
+  "state": "signed",
+  "step_transition_limit": 0,
+  "tags": [],
+  "tenant_id": "60467ecc-46e0-4afc-a37c-ad7573a62758",
+  "updated_at": 1796002467866,
+  "updated_by": "joshua.meachum@gmail.com",
+  "used_connections": [
+    "my_slack_connection",
+    "my_github_connection",
+    "pluralsight"
+  ],
+  "used_global_variables": [],
+  "used_subflows": [],
+  "used_tables": null,
+  "version": "",
+  "version_id": 2,
+  "wizard_id": {
+    "String": "",
+    "Valid": false
+  },
+  "workspace_id": "2f31d9a5-5a46-4906-bf5c-66ff6b1c9ded"
+}
