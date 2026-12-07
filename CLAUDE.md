@@ -46,6 +46,7 @@ uv run .claude/skills/blink-sync/blink_sync.py status              # unpublished
   - The author date is the time the version was saved in Blink.
   - Trailers record the Blink playbook, id, branch, version and the Blink user.
 - **Interruptions:** if a commit fails (Ctrl-C, hook, network), that version is rolled back. Run `pull` again to resume.
+- **In-place updates:** while a draft is open in the Blink editor (`active_edit`), autosave and **Restore** rewrite it without a new version number. `pull` detects this and commits `<branch> v<n> (updated)`. To roll back a playbook, restore the old version in the Blink UI, then `pull`.
 - **Deleted and unpublished playbooks:** a playbook deleted in Blink gets a `removed` commit; `--no-prune` keeps it instead. A playbook that is no longer published gets an `unpublished` commit. Hand-written `package/` folders are never deleted.
 - **Secrets:** `pull` stops if a version's YAML contains something that looks like a GitHub token.
 - **Never pushes:** review `git log`, then push yourself.
