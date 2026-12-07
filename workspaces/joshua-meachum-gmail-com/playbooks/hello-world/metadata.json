@@ -8,12 +8,12 @@
     "pack_id": "14f7e7c1-e937-46e7-acd0-911e04d24dc4",
     "runner": "",
     "source": "autosave",
-    "state": "active_edit",
+    "state": "signed",
     "tags": [
       "Demo",
       "Hello World"
     ],
-    "updated_at": 1796622294260,
+    "updated_at": 1796622840742,
     "used_connections": [],
     "used_global_variables": [],
     "used_subflows": [],
