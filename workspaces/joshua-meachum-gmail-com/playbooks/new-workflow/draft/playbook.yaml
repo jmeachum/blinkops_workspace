@@ -35,6 +35,7 @@ workflow:
                   - 400-499
                   - 500-599
                 interval_type: exponential
+                mock_output_enabled: true
                 selected_mock_output_state: completed
                 inputs:
                   Channel: '#random'

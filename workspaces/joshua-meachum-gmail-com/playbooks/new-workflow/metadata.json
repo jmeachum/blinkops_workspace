@@ -2,7 +2,7 @@
   "draft": {
     "active": false,
     "automation_type": "event",
-    "created_at": 1795900379979,
+    "created_at": 1796620043776,
     "created_by": "joshua.meachum@gmail.com",
     "name": "New Workflow",
     "pack_id": "14f7e7c1-e937-46e7-acd0-911e04d24dc4",
@@ -10,14 +10,14 @@
     "source": "autosave",
     "state": "signed",
     "tags": [],
-    "updated_at": 1795900835624,
+    "updated_at": 1796620260223,
     "used_connections": [
       "my_slack_connection"
     ],
     "used_global_variables": [],
     "used_subflows": [],
     "used_tables": [],
-    "version_id": 7
+    "version_id": 8
   },
   "has_published_version": true,
   "id": "41ae4c72-3036-4731-8ab8-73641d760620",
