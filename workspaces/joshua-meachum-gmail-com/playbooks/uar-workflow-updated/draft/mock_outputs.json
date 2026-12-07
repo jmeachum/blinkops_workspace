@@ -1,0 +1,22 @@
+{
+  "S1": {
+    "aws.IAM_GetUser": {
+      "completed": "{\n  \"GetUserResponse\": {\n    \"-xmlns\": \"<string>\",\n    \"GetUserResult\": {\n      \"User\": {\n        \"userName\": \"emma.wilson\",\n        \"userId\": \"AIDAEXAMPLE987654321\",\n        \"arn\": \"arn:aws:iam::123456789012:user/emma.wilson\",\n        \"email\": \"emma.wilson@example.com\",\n        \"displayName\": \"Emma Wilson\",\n        \"title\": \"Platform Engineer\",\n        \"department\": \"Engineering\",\n        \"manager\": {\n            \"email\": \"david.miller@example.com\",\n            \"displayName\": \"David Miller\",\n            \"title\": \"Director of Platform Engineering\"\n        }\n      }\n    },\n    \"ResponseMetadata\": {\n      \"RequestId\": \"<string>\"\n    }\n  }\n}"
+    }
+  },
+  "S2": {
+    "aws.GetUserEffectivePermissions": {
+      "completed": "{\n\"groups\": [\n            {\n                \"groupName\": \"PlatformTeam\",\n                \"groupId\": \"AGPAEXAMPLEPLATFORM01\",\n                \"arn\": \"arn:aws:iam::123456789012:group/PlatformTeam\",\n                \"attachedPolicies\": [\n                    {\n                        \"policyName\": \"ReadOnlyAccess\",\n                        \"arn\": \"arn:aws:iam::aws:policy/ReadOnlyAccess\",\n                        \"overPrivileged\": false\n                    },\n                    {\n                        \"policyName\": \"AmazonEC2FullAccess\",\n                        \"arn\": \"arn:aws:iam::aws:policy/AmazonEC2FullAccess\",\n                        \"overPrivileged\": true,\n                        \"reason\": \"Full EC2 access rarely required; user normally only needs start/stop permissions.\"\n                    }\n                ]\n            }\n        ],\n        \"inlinePolicies\": [\n            {\n                \"policyName\": \"AllowSpecificS3Paths\",\n                \"policyDocument\": {\n                    \"Version\": \"2012-10-17\",\n                    \"Statement\": [\n                        {\n                            \"Effect\": \"Allow\",\n                            \"Action\": [\n                                \"s3:GetObject\"\n                            ],\n                            \"Resource\": [\n                                \"arn:aws:s3:::company-data/emma/*\"\n                            ]\n                        }\n                    ]\n                },\n                \"overPrivileged\": false\n            }\n        ],\n        \"attachedUserPolicies\": [\n            {\n                \"policyName\": \"CustomLambdaMaintenance\",\n                \"arn\": \"arn:aws:iam::123456789012:policy/CustomLambdaMaintenance\",\n                \"overPrivileged\": false\n            }\n        ]\n}"
+    }
+  },
+  "S3": {
+    "aws-sso.GetUser": {
+      "completed": "{\n\"enabled\": true,\n        \"accounts\": [\n            {\n                \"accountId\": \"987654321000\",\n                \"accountName\": \"prod-main\",\n                \"ou\": \"Production\",\n                \"permissionSets\": [\n                    {\n                        \"name\": \"PowerUser\",\n                        \"arn\": \"arn:aws:sso:::permissionSet/ps-prod-poweruser-003\",\n                        \"description\": \"PowerUser access for production\",\n                        \"overPrivileged\": true,\n                        \"reason\": \"PowerUser access in production is typically restricted to senior SREs only.\"\n                    }\n                ]\n            },\n            {\n                \"accountId\": \"111222333444\",\n                \"accountName\": \"dev-main\",\n                \"ou\": \"Development\",\n                \"permissionSets\": [\n                    {\n                        \"name\": \"Developer\",\n                        \"arn\": \"arn:aws:sso:::permissionSet/ps-dev-developer-001\",\n                        \"description\": \"Developer permissions for development environment\",\n                        \"overPrivileged\": false\n                    }\n                ]\n            }\n        ]\n}"
+    }
+  },
+  "S7": {
+    "system.AskQuestionViaEmailV2": {
+      "completed": "Review Individual"
+    }
+  }
+}
