@@ -1,0 +1,8 @@
+{
+  "name": "chrome-devtools-mcp-pinned",
+  "private": true,
+  "description": "Pins chrome-devtools-mcp and all its dependencies for the devcontainer. Change the version here, then run: npm install --package-lock-only --ignore-scripts",
+  "dependencies": {
+    "chrome-devtools-mcp": "1.15.0"
+  }
+}

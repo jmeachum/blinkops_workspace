@@ -3,6 +3,8 @@
 # "dev" sits only on the "internal" network, which has no route out. It
 # reaches the internet only through "proxy", which forwards requests to the
 # host names in proxy/allowed-domains.txt (host names only, never paths).
+# The only other way out is "cdp-relay", which forwards one TCP port to
+# Chrome's debugging port on the host (see README.md, Chrome DevTools MCP).
 
 services:
   dev:
@@ -15,7 +17,7 @@ services:
     init: true
     user: vscode
     networks: [internal]
-    depends_on: [proxy]
+    depends_on: [proxy, cdp-relay]
 
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -31,8 +33,13 @@ services:
       HTTPS_PROXY: http://proxy:3128
       http_proxy: http://proxy:3128
       https_proxy: http://proxy:3128
-      NO_PROXY: localhost,127.0.0.1,::1
-      no_proxy: localhost,127.0.0.1,::1
+      NO_PROXY: localhost,127.0.0.1,::1,172.29.92.10
+      no_proxy: localhost,127.0.0.1,::1,172.29.92.10
+      # Read by .mcp.json. Chrome answers only when the Host header is an IP
+      # address or "localhost", so this is cdp-relay's fixed IP, not its name.
+      CHROME_CDP_URL: http://172.29.92.10:9222
+      # chrome-devtools-mcp: no usage statistics sent to Google.
+      CHROME_DEVTOOLS_MCP_NO_USAGE_STATISTICS: "1"
 
     # The workspace is writable, but every path that host tools read or
     # execute is mounted read-only on top of it, so code in the container
@@ -111,9 +118,33 @@ services:
       # from editors that save by replacing the file. Restart it to reload.
       - ./proxy:/etc/squid-config:ro
 
+  # Forwards port 9222 to Chrome on the host. Chrome must be started with
+  # --remote-debugging-port=9222 (see README.md); until then nothing answers.
+  cdp-relay:
+    build:
+      context: cdp-relay
+    init: true
+    networks:
+      internal:
+        ipv4_address: 172.29.92.10
+      egress: {}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    restart: unless-stopped
+
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    pids_limit: 128
+    mem_limit: 64m
+    cpus: 0.5
+
 networks:
   internal:
     internal: true
+    # Fixed so cdp-relay has a stable IP (see CHROME_CDP_URL above).
+    ipam:
+      config:
+        - subnet: 172.29.92.0/24
   egress: {}
 
 volumes:

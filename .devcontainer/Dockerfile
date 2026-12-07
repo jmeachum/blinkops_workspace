@@ -10,6 +10,7 @@ ARG CLAUDE_SIGNING_FPR=31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE
 # The build fails if the apt key is not Anthropic's published signing key.
 # The last step strips setuid/setgid bits, which nothing needs at runtime.
 COPY agentshield/package.json agentshield/package-lock.json /opt/agentshield/
+COPY chrome-devtools-mcp/package.json chrome-devtools-mcp/package-lock.json /opt/chrome-devtools-mcp/
 
 RUN set -eux; \
     apt-get update; \
@@ -28,6 +29,10 @@ RUN set -eux; \
     apt-get install -y --no-install-recommends nodejs npm; \
     npm ci --prefix /opt/agentshield --omit=dev --ignore-scripts --no-audit --no-fund; \
     ln -s /opt/agentshield/node_modules/.bin/agentshield /usr/local/bin/agentshield; \
+    # chrome-devtools-mcp for .mcp.json, pinned the same way. It connects to
+    # Chrome on the host through the cdp-relay service; see README.md.
+    npm ci --prefix /opt/chrome-devtools-mcp --omit=dev --ignore-scripts --no-audit --no-fund; \
+    ln -s /opt/chrome-devtools-mcp/node_modules/.bin/chrome-devtools-mcp /usr/local/bin/chrome-devtools-mcp; \
     apt-get purge -y --auto-remove npm; \
     rm -rf /root/.npm; \
     rm -rf /var/lib/apt/lists/*; \
