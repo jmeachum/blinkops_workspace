@@ -248,3 +248,54 @@ def test_pasted_command_tag_does_not_replace_prompt():
 def test_session_id_rejects_path_traversal():
     with pytest.raises(SystemExit):
         sp.find_transcript("../../x")
+
+
+# ---- edge cases ----
+
+def test_answers_ignores_blocks_that_are_not_tool_results():
+    assert sp.answers([{"type": "text", "text": "User has answered x"}]) == []
+
+
+def test_utc_normalises_and_rejects_bad_timestamps():
+    assert sp._utc("2026-12-07T10:00:00Z") == sp._utc("2026-12-07T10:00:00+00:00")
+    assert sp._utc("2026-12-07T10:00:00").tzinfo is not None
+    with pytest.raises(SystemExit):
+        sp._utc("not a time")
+
+
+def test_pad_adds_an_hour_and_tolerates_bad_input():
+    assert sp._pad("2026-12-07T10:00:00Z").startswith("2026-12-07T11:00:00")
+    assert sp._pad("junk") == "junk"
+    assert sp._pad(None) is None
+
+
+def test_git_log_without_a_first_timestamp_is_empty():
+    assert sp.git_log(None, None) == []
+
+
+def test_git_log_runs_git_in_the_repo(monkeypatch, tmp_path):
+    seen = {}
+
+    class R:
+        stdout = "abc1234 one\ndef5678 two\n"
+
+    def fake_run(cmd, **kw):
+        seen["cmd"], seen["cwd"] = cmd, kw["cwd"]
+        return R()
+
+    monkeypatch.setattr(sp.subprocess, "run", fake_run)
+    monkeypatch.setattr(sp, "REPO", tmp_path)
+    assert sp.git_log("2026-12-07T10:00:00Z", "2026-12-07T11:00:00Z") == ["abc1234 one", "def5678 two"]
+    assert seen["cwd"] == tmp_path and "--since=2026-12-07T10:00:00Z" in seen["cmd"]
+
+
+def test_cli_extract_labels_answers_and_images(env, capsys):
+    ask = {
+        "type": "user", "timestamp": "2026-12-07T10:05:00Z", "isSidechain": False,
+        "message": {"role": "user", "content": [
+            {"type": "tool_result", "content": "User has answered your questions: pick A"}]},
+    }
+    write(env / "s.jsonl", [user("first"), ask])
+    sp.main(["extract", "--session", "s"])
+    out = capsys.readouterr().out
+    assert "answer to a Claude question" in out and "pick A" in out

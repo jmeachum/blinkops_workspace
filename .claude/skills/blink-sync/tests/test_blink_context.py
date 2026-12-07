@@ -38,3 +38,21 @@ def test_lists_are_wrapped_and_any_key_is_an_attribute():
     ns = Namespace({"items": [{"id": 1}, {"id": 2}], "keys": "k", "get": "g"})
     assert [i.id for i in ns.items] == [1, 2]
     assert ns.keys == "k" and ns.get == "g"
+
+
+def test_namespace_equality_repr_len_iter_and_setitem():
+    ns = Namespace({"a": {"b": 1}})
+    assert ns == Namespace({"a": {"b": 1}}) and ns == {"a": {"b": 1}}
+    assert ns != Namespace({"a": 2}) and ns != 5
+    assert len(ns) == 1 and list(ns) == ["a"]
+    assert repr(ns) == "Namespace({'a': {'b': 1}})"
+    ns["c"] = {"d": [1, {"e": 2}]}
+    assert ns.c.d[1].e == 2
+    assert to_dict(ns) == {"a": {"b": 1}, "c": {"d": [1, {"e": 2}]}}
+
+
+def test_explicit_last_step_and_wrapped_values_are_kept():
+    inner = Namespace({"x": 1})
+    ctx = make_context(steps={"S1": {"output": 1}, "last": {"output": 2}}, variables={"ns": inner})
+    assert ctx.steps.last.output == 2 and ctx.variables.ns is inner
+    assert make_context().steps == {}
