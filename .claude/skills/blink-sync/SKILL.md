@@ -32,7 +32,7 @@ uv run $S pull --ws <id> --playbook <id>  # narrow it down; --all-workspaces for
 uv run $S status                          # unpublished work + Pip Install line lint (exit 1 on errors)
 uv run $S promote workspaces/<ws>/playbooks/<pb>   # copy draft/package -> public/package
 uv run $S mock pull [workspaces/<ws>/playbooks/<pb>]  # save step mock outputs to draft/mock_outputs.json (all playbooks if no folder)
-uv run $S mock push workspaces/<ws>/playbooks/<pb>  # send draft/mock_outputs.json back to Blink (--dry-run first; --save also saves the draft as a version)
+uv run $S mock push workspaces/<ws>/playbooks/<pb>  # send draft/mock_outputs.json back to Blink (--dry-run first)
 uv run $S create <file.yaml> --name "X" --dry-run  # creating PUBLISHES immediately; needs --yes
 ```
 
