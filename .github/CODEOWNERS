@@ -1,5 +1,20 @@
-# Protect repository governance
+# Repository governance and local security controls
 /.github/           @jmeachum
-
-# Protect local development security controls
 /.githooks/         @jmeachum
+
+# Agent behaviour and tooling: what the agent may do and is told to do
+/.claude/           @jmeachum
+/.mcp.json          @jmeachum
+/.vscode/           @jmeachum
+/CLAUDE.md          @jmeachum
+
+# Devcontainer, proxy and the pinned AgentShield lockfile
+/.devcontainer/     @jmeachum
+
+# Dependency and build configuration (a planted build backend runs code)
+/pyproject.toml     @jmeachum
+/uv.lock            @jmeachum
+
+# Python that Blink workflows pip-install and run inside the tenant
+/libs/              @jmeachum
+**/package/         @jmeachum
