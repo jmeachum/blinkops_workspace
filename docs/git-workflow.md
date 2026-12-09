@@ -20,6 +20,10 @@ How changes reach `dev` and `main` in this repo. The rules are enforced by GitHu
 - **Only the source branch's name is checked.** `Validate Branch Policy` fails a pull request into `dev` unless its source branch name starts with
   `feature/`, `bugfix/` or `hotfix/`. A pull request into `main` fails unless it comes from `dev` in this repository.
   A pull request into any other branch also fails.
+- **Every open pull request on the same head commit is checked.** Required checks belong to the commit, and the newest run
+  of a check wins. A PR could therefore borrow the pass of another PR with the same commit (this happened with #5 and #6).
+  - **With the fix:** the check validates every open PR whose head is that commit and fails if any of them breaks the policy.
+  - **Where it lands:** [#7](https://github.com/jmeachum/blinkops_workspace/pull/7), effective once merged into the base branch.
 - **Other prefixes are rejected.** `feat/x`, `fix/x`, `sync/x` and plain names all fail. Use `feature/sync-<what>` for a
   `blink_sync.py pull` run, e.g. `feature/sync-hello-world`.
 - **Name format:** lowercase, words joined by `-`, describing the change: `feature/blink-playbook-review`, `bugfix/pull-rollback`.
@@ -60,10 +64,17 @@ and unsigned commits are already on `dev`. Re-apply the JSON if signing should b
 
 ## Renaming a branch that has an open pull request
 
-A pull request's source branch can't be renamed, and the policy check reads that name. To rename:
-1. Push the work again under a valid name.
-2. Open a new pull request from it.
-3. Close the old pull request, then delete the old remote branch.
+A pull request's source branch can't be renamed, and the policy check reads that name. Both pull requests would have the
+same head commit, so close the old one **first**:
+```bash
+git switch <old-branch> && git switch -c feature/<name>   # copy the work to a valid name first
+gh pr close <n> --delete-branch --comment "Superseded by the PR from feature/<name>"   # also deletes the local <old-branch>
+git push origin feature/<name>
+gh pr create --base dev --head feature/<name>
+```
+
+If the new pull request was opened while the old one was still open, its check fails. Close the old one, then re-run
+the check on the new one (push, edit the pull request, or "Re-run job").
 
 ## Dev container note
 
