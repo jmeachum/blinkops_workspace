@@ -71,7 +71,11 @@ They are saved per step, action and state (`completed`, `failed`, `timeout`) in 
 - `pull` does not touch the file. Run `mock pull` after editing mocks in the UI, then commit.
 
 ### Creating, and the limits of the API
-- The Blink API cannot overwrite an existing playbook's YAML. Edit playbooks in the Blink UI, then `pull`.
+- The documented Blink API cannot overwrite an existing playbook's YAML. Edit playbooks in the Blink UI, then `pull`.
+- **Draft only:** the `blink-api` skill has two commands for the editor's undocumented routes, and they work on the **draft branch only**. Never use them to change a published version. Publishing stays in the Blink UI.
+  - `blink.py draft-validate <yaml-file>` checks the YAML and writes nothing.
+  - `blink.py draft-save <playbook-id> <yaml-file> --yes` overwrites the playbook's open draft. Run it with `--dry-run` first, and confirm with the user before running it for real.
+  - After a save, run `pull` to commit the new draft version. Details are in the `blink-api` skill.
 - `create <yaml> --name NAME [--tags ...] [--pack ID] --yes` makes a **new** playbook, and Blink **publishes it immediately**. Use `--dry-run` first.
 
 ## Python for workflows

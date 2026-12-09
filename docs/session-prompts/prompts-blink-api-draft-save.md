@@ -1,9 +1,9 @@
 # Session prompts: add the editor's validate and save routes to blink-api
 
-The session recorded the API calls the Blink UI makes when a playbook's YAML is edited, then added them to the `blink-api` skill. It documented the validate and save routes in [SKILL.md](../../.claude/skills/blink-api/SKILL.md), tested them against the Hello World draft with the API key, and added the `draft-validate` and `draft-save` commands to [blink.py](../../.claude/skills/blink-api/blink.py). The work was committed and opened as PR #8 into `dev`.
+The session recorded the API calls the Blink UI makes when a playbook's YAML is edited, then added them to the `blink-api` skill. It documented the validate and save routes in [SKILL.md](../../.claude/skills/blink-api/SKILL.md), tested them against the Hello World draft with the API key, and added the `draft-validate` and `draft-save` commands to [blink.py](../../.claude/skills/blink-api/blink.py). It also records the draft-only rule in [CLAUDE.md](../../CLAUDE.md). The work was committed and opened as PR #8 into `dev`.
 These are the prompts used in the Claude Code session (2026-12-09). They are listed in order and quoted verbatim, typos included. The short replies to Claude's questions are grouped under the step they belong to.
 
-Keywords: blink-api, draft-save, draft-validate, chrome devtools, network capture, editor routes, playbook YAML, blink.py, SKILL.md
+Keywords: blink-api, draft-save, draft-validate, CLAUDE.md, chrome devtools, network capture, editor routes, playbook YAML, blink.py, SKILL.md
 
 ## 1. Connect to the browser session and record the editor's API calls
 
@@ -39,8 +39,18 @@ Added `draft-validate` and `draft-save` (with `--yes` and `--dry-run`), listed t
 
 Committed `141d46c` on `feature/blink-api-draft-save` with no Claude attribution line, pushed it, and opened PR #8 into `dev`.
 
-## 6. This file
+## 6. Record the draft-only rule in CLAUDE.md
 
 > /capture-session-prompts and then commit
 
-Created this file, named and laid out like the others, and committed it to the same branch.
+Claude captured the prompts so far into this file and committed it (`bf5c38e`).
+
+> Update CLAUDE.md with this new functionality, it should only be used with workflows/playbooks in draft
+
+The "Creating, and the limits of the API" section of [CLAUDE.md](../../CLAUDE.md) now says the *documented* API can't overwrite a playbook's YAML, and adds a bullet for `draft-validate` and `draft-save`. The bullet limits them to the draft branch, says to run `--dry-run` and confirm with the user first, and says to `pull` afterwards.
+
+## 7. This file
+
+> /capture-session-prompts and then commit
+
+Updated this file, since it is the same session: added step 6 and extended the overview. It is committed together with the CLAUDE.md change.
