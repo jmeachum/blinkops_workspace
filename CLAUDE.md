@@ -30,6 +30,14 @@ libs/<lib-name>/                     HAND-WRITTEN  shared packages, installed on
 - **Never edit GENERATED files by hand.** The next `pull` refuses to run until they are clean again. The sync tool never touches `package/` or `libs/`.
 - **Folder names** are slugs of the Blink names. A folder is matched by the `id` inside it, so a rename in Blink becomes a `git mv` in that version's commit, and the `package/` folders move with it.
 
+## Git workflow
+
+Branch names are enforced by `.github/workflows/branch-policy.yml`; the full rules are in [docs/git-workflow.md](docs/git-workflow.md).
+- **Into `dev`:** only from `feature/<name>`, `bugfix/<name>` or `hotfix/<name>` (lowercase, dashes). Not `feat/`, `fix/` or `sync/`: a sync run goes on `feature/sync-<what>`.
+- **Into `main`:** only from `dev`, by pull request.
+- **Before work:** branch from `dev` first. `pull` commits onto whatever branch is checked out.
+- **Merging:** `main` and `dev` need passing `Validate Branch Policy` + `Lint and Test` checks, an up-to-date branch, a code-owner approval and a merge commit. Tags can never be moved or deleted.
+
 ## Day-to-day
 
 ```bash
