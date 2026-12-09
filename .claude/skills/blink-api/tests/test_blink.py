@@ -350,3 +350,64 @@ def test_cli_uses_info_level_when_config_is_missing(monkeypatch):
     monkeypatch.setattr(blink.logging, "basicConfig", lambda **kw: seen.update(kw))
     run_cli(monkeypatch, "endpoints")
     assert seen["level"] == "INFO"
+
+
+# ------------------------------------------------------------------ draft-validate / draft-save
+
+
+def write_yaml(tmp_path, text="name: X\n"):
+    (tmp_path / "pb.yaml").write_text(text)
+
+
+def test_cli_draft_validate_posts_yaml(monkeypatch, tmp_path):
+    write_yaml(tmp_path)
+    calls = fake_requests(monkeypatch, FakeResp(text=""))
+    run_cli(monkeypatch, "draft-validate", "pb.yaml")
+    method, url, kw = calls[0]
+    assert (method, url.endswith("/workspace/ws1/playbooks/validate")) == ("POST", True)
+    assert kw["json"] == {"playbook": "name: X\n", "advanced": False}
+
+
+def test_cli_draft_save_reads_the_draft_then_saves(monkeypatch, tmp_path, capsys):
+    write_yaml(tmp_path)
+    draft = {"branch": "draft", "playbook_version_id": "uuid-1", "playbook_version_generation_id": 7}
+    saved = {"id": "uuid-1", "version_id": 15, "generation_id": 8, "Playbook": {}, "updated_at": 1}
+    calls = fake_requests(monkeypatch, FakeResp(payload=draft), FakeResp(payload=saved))
+    run_cli(monkeypatch, "draft-save", "pb1", "pb.yaml", "--yes")
+    assert [c[0] for c in calls] == ["GET", "POST"]
+    assert calls[0][1].endswith("/playbooks/pb1/draft")
+    assert calls[1][1].endswith("/playbooks/pb1/versions/uuid-1/save")
+    assert calls[1][2]["json"] == {"playbook": "name: X\n", "generation_id": 7}
+    out = json.loads(capsys.readouterr().out)
+    assert out == {"id": "uuid-1", "version_id": 15, "generation_id": 8}
+
+
+def test_cli_draft_save_needs_yes_and_sends_nothing(monkeypatch, tmp_path, capsys):
+    write_yaml(tmp_path)
+    calls = fake_requests(monkeypatch, FakeResp(payload={}))
+    with pytest.raises(SystemExit) as e:
+        run_cli(monkeypatch, "draft-save", "pb1", "pb.yaml")
+    assert e.value.code == 2 and calls == []
+    assert "--yes" in capsys.readouterr().err
+
+
+def test_cli_draft_save_dry_run_sends_nothing(monkeypatch, tmp_path, capsys):
+    write_yaml(tmp_path)
+    calls = fake_requests(monkeypatch, FakeResp(payload={}))
+    run_cli(monkeypatch, "--dry-run", "draft-save", "pb1", "pb.yaml")
+    out = capsys.readouterr().out
+    assert calls == [] and "/versions/VERSION_UUID/save" in out and "secret-key" not in out
+
+
+def test_cli_draft_save_refuses_when_there_is_no_draft(monkeypatch, tmp_path):
+    write_yaml(tmp_path)
+    calls = fake_requests(monkeypatch, FakeResp(payload={"branch": "public", "version_id": 0}))
+    with pytest.raises(SystemExit) as e:
+        run_cli(monkeypatch, "draft-save", "pb1", "pb.yaml", "--yes")
+    assert e.value.code == 1 and [c[0] for c in calls] == ["GET"]
+
+
+def test_cli_draft_commands_reject_files_outside_cwd(monkeypatch, tmp_path):
+    with pytest.raises(SystemExit) as e:
+        run_cli(monkeypatch, "draft-validate", "../x.yaml")
+    assert e.value.code == 2
