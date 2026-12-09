@@ -1,0 +1,582 @@
+name: UAR Workflow - Updated
+automation_type: on_demand
+desc: User Access Review workflow
+inputs:
+  aws_region:
+    default: us-east-1
+    display_name: AWS Region
+    index: 1
+    required: true
+    type: text
+  enable_auto_revocation:
+    display_name: Enable Automatic Permission Revocation
+    index: 5
+    required: false
+    type: checkbox
+  escalation_email:
+    display_name: Escalation Contact Email (for conflicts)
+    index: 6
+    required: false
+    type: text
+  manager_override_email:
+    display_name: Override Manager Email (optional)
+    index: 4
+    required: false
+    type: text
+  user_name:
+    display_name: IAM User Name
+    index: 2
+    required: true
+    type: text
+  user_override_email:
+    display_name: Override User Email (optional)
+    index: 3
+    required: false
+    type: text
+steps: []
+workflow:
+  - section: Steps
+    steps:
+      - action: aws.IAM_GetUser
+        id: S1
+        name: Get IAM User Details
+        mock_output_enabled: true
+        selected_mock_output_state: completed
+        inputs:
+          UserName: '{{inputs.user_name}}'
+          awsRegion: '{{inputs.aws_region}}'
+          disableJSONAutoConvert: false
+      - action: aws.GetUserEffectivePermissions
+        id: S2
+        name: Get User Effective Permissions
+        mock_output_enabled: true
+        selected_mock_output_state: completed
+        inputs:
+          awsRegion: '{{inputs.aws_region}}'
+          disableJSONAutoConvert: false
+          userName: '{{inputs.user_name}}'
+      - action: aws-sso.GetUser
+        id: S3
+        name: Get IAM Identity Center User
+        mock_output_enabled: true
+        selected_mock_output_state: completed
+        inputs:
+          user_id:
+            value: '{{steps.S1.output.GetUserResponse.GetUserResult.User.UserId}}'
+            display_name: '{{steps.S1.output.GetUserResponse.GetUserResult.User.UserId}}'
+      - action: internal.SetVariables
+        id: S4
+        name: Initialize Variables
+        inputs:
+          Variables:
+            - Name: user_email
+              Type: String
+              Value: '{{inputs.user_override_email != "" ? inputs.user_override_email : steps.S3.output.emails[0].value}}'
+            - Name: manager_email
+              Type: String
+              Value: '{{inputs.manager_override_email != "" ? inputs.manager_override_email : steps.S1.output.GetUserResponse.GetUserResult.User.manager.email}}'
+            - Name: user_name_display
+              Type: String
+              Value: '{{steps.S1.output.GetUserResponse.GetUserResult.User.displayName}}'
+            - Name: review_timestamp
+              Type: String
+              Value: '{{now()}}'
+            - Name: user_decisions
+              Type: List
+              Value: ""
+            - Name: manager_decisions
+              Type: List
+              Value: ""
+            - Name: conflicts
+              Type: List
+              Value: ""
+            - Name: revoked_permissions
+              Type: List
+              Value: ""
+            - Name: audit_log
+              Type: List
+              Value: ""
+      - action: core.pythonV2
+        id: S5
+        name: Parse and Categorize Permissions
+        inputs:
+          cli_version: 3.13.9
+          code: |-
+            import json
+            from datetime import datetime
+
+            iam_perms = context.steps.S2.output or {}
+            sso_user = context.steps.S3.output or {}
+
+            review_items = []
+            risk_keywords = ['admin', 'root', '*', 'iam:*', 'ec2:*', 's3:*', 'lambda:*', 'sts:assumerole']
+
+            # Process IAM attached user policies
+            for policy in iam_perms.get('attachedUserPolicies', []) or []:
+                policy_name = policy.get('policyName', 'Unknown')
+                policy_arn = policy.get('arn', '')
+                over_privileged = policy.get('overPrivileged', False)
+                risk_level = 'HIGH' if over_privileged or any(kw in policy_name.lower() for kw in risk_keywords) else 'MEDIUM'
+                review_items.append({
+                    'id': policy_arn if policy_arn else f"iam_attached_{len(review_items)}",
+                    'type': 'IAM Attached Policy',
+                    'name': policy_name,
+                    'source': 'Direct User Attachment',
+                    'risk_level': risk_level,
+                    'user_decision': None,
+                    'manager_decision': None,
+                    'timestamp': datetime.now().isoformat()
+                })
+
+            # Process IAM inline policies
+            for policy in iam_perms.get('inlinePolicies', []) or []:
+                policy_name = policy.get('policyName', 'Unknown')
+                over_privileged = policy.get('overPrivileged', False)
+                risk_level = 'HIGH' if over_privileged or any(kw in policy_name.lower() for kw in risk_keywords) else 'MEDIUM'
+                review_items.append({
+                    'id': f"inline_policy_{policy_name}",
+                    'type': 'IAM Inline Policy',
+                    'name': policy_name,
+                    'source': 'Inline Policy',
+                    'risk_level': risk_level,
+                    'user_decision': None,
+                    'manager_decision': None,
+                    'timestamp': datetime.now().isoformat()
+                })
+
+            # Process IAM group policies
+            for group in iam_perms.get('groups', []) or []:
+                group_name = group.get('groupName', 'Unknown')
+                group_arn = group.get('arn', '')
+                for policy in group.get('attachedPolicies', []) or []:
+                    policy_name = policy.get('policyName', 'Unknown')
+                    policy_arn = policy.get('arn', '')
+                    over_privileged = policy.get('overPrivileged', False)
+                    risk_level = 'HIGH' if over_privileged or any(kw in policy_name.lower() for kw in risk_keywords) else 'MEDIUM'
+                    review_items.append({
+                        'id': policy_arn if policy_arn else f"group_policy_{group_name}_{policy_name}",
+                        'type': 'IAM Group Policy',
+                        'name': policy_name,
+                        'source': f'Group: {group_name}',
+                        'risk_level': risk_level,
+                        'user_decision': None,
+                        'manager_decision': None,
+                        'timestamp': datetime.now().isoformat()
+                    })
+
+            # Process AWS SSO permission sets
+            for account in sso_user.get('accounts', []) or []:
+                account_name = account.get('accountName', 'Unknown')
+                for perm_set in account.get('permissionSets', []) or []:
+                    perm_name = perm_set.get('name', 'Unknown')
+                    perm_arn = perm_set.get('arn', '')
+                    over_privileged = perm_set.get('overPrivileged', False)
+                    risk_level = 'HIGH' if over_privileged or any(kw in perm_name.lower() for kw in risk_keywords) else 'MEDIUM'
+                    review_items.append({
+                        'id': perm_arn if perm_arn else f"sso_permset_{account_name}_{perm_name}",
+                        'type': 'AWS SSO Permission Set',
+                        'name': perm_name,
+                        'source': f'Account: {account_name}',
+                        'risk_level': risk_level,
+                        'user_decision': None,
+                        'manager_decision': None,
+                        'timestamp': datetime.now().isoformat()
+                    })
+
+            print(json.dumps(review_items))
+      - action: internal.SetVariables
+        id: S6
+        name: Store Parsed Permissions
+        inputs:
+          Variables:
+            - Name: all_permissions
+              Type: List
+              Value: '{{steps.S5.output}}'
+      - action: system.AskQuestionViaEmailV2
+        id: S7
+        name: Send Consolidated User Review Email
+        mock_output_enabled: true
+        selected_mock_output_state: completed
+        inputs:
+          Answers: Approve All,Review Individual
+          Question: '<p class="BlinksTheme__paragraph"><b><strong class="BlinksTheme__textBold" >Access Review Required</strong></b></p><p class="BlinksTheme__paragraph"><span >Dear </span><span>{{variables.user_name_display}}</span><span >,</span></p><p class="BlinksTheme__paragraph"><span >Please review your current access permissions below. For each permission, indicate whether you still need it.</span></p><p class="BlinksTheme__paragraph"><b><strong class="BlinksTheme__textBold" >Your Permissions:</strong></b></p><p class="BlinksTheme__paragraph"><span>{{variables.all_permissions}}</span></p><p class="BlinksTheme__paragraph"><b><strong class="BlinksTheme__textBold" >Instructions:</strong></b></p><ul class="BlinksTheme__ul"><li value="1" class="BlinksTheme__listItem"><span >HIGH RISK permissions are flagged for priority review</span></li><li value="2" class="BlinksTheme__listItem"><span >Select "Approve All" to keep all permissions, or "Review Individual" to specify each one</span></li><li value="3" class="BlinksTheme__listItem"><span >This review is required for compliance. No response will default to "No Response" status</span></li></ul><p class="BlinksTheme__paragraph"><span >Review Period: </span><span>{{variables.review_timestamp}}</span></p>'
+          Subject: User Access Review - {{variables.user_name_display}} - {{date_format("2006-01-02", now())}}
+          To: '{{variables.user_email}}'
+          default_timeout_response: No Response
+          timeout: 2880
+      - action: internal.ifCondition
+        id: S8
+        name: Check if Individual Review Needed
+        inputs:
+          condition:
+            sentence:
+              - lvalue: '{{steps.S7.output}}'
+                op: Equals
+                rvalue: Review Individual
+        steps:
+          - action: internal.ifTrueBranch
+            id: S9
+            steps:
+              - action: internal.for
+                id: S10
+                name: Loop Through Permissions for Individual Review
+                inputs:
+                  items: '{{variables.all_permissions}}'
+                steps:
+                  - action: system.AskQuestionViaEmailV2
+                    id: S11
+                    name: Ask Individual Permission Decision
+                    inputs:
+                      Answers: Keep,Revoke
+                      Question: |
+                        <p><strong>Permission Review</strong></p>
+                        <p>Do you still need this access?</p>
+                        <p><strong>Permission:</strong> {{steps.S10.item.name}}</p>
+                        <p><strong>Type:</strong> {{steps.S10.item.type}}</p>
+                        <p><strong>Source:</strong> {{steps.S10.item.source}}</p>
+                        <p><strong>Risk Level:</strong> {{steps.S10.item.risk_level}}</p>
+                      Subject: Access Review - {{steps.S10.item.name}}
+                      To: '{{variables.user_email}}'
+                      default_timeout_response: No Response
+                      timeout: 1440
+                  - action: core.pythonV2
+                    id: S12
+                    name: Record User Decision
+                    inputs:
+                      cli_version: 3.13.9
+                      code: |
+                        import json
+                        perm = context.steps.S10.item
+                        decision = context.steps.S11.output
+                        perm['user_decision'] = decision
+                        perm['user_decision_timestamp'] = context.metadata.start_time
+                        print(json.dumps(perm))
+                  - action: internal.append_list
+                    id: S13
+                    name: Append User Decision
+                    inputs:
+                      item: '{{steps.S12.output}}'
+                      name: user_decisions
+          - action: internal.ifFalseBranch
+            id: S14
+            steps:
+              - action: core.pythonV2
+                id: S15
+                name: Mark All as Approved by User
+                inputs:
+                  cli_version: 3.13.9
+                  code: |
+                    import json
+                    perms = context.variables.all_permissions
+                    for perm in perms:
+                        perm['user_decision'] = 'Keep'
+                        perm['user_decision_timestamp'] = context.metadata.start_time
+                    print(json.dumps(perms))
+              - action: internal.SetVariables
+                id: S16
+                name: Set All Decisions
+                inputs:
+                  Variables:
+                    - Name: user_decisions
+                      Type: List
+                      Value: '{{steps.S15.output}}'
+      - action: system.AskQuestionViaEmailV2
+        id: S17
+        name: Send Consolidated Manager Review Email
+        inputs:
+          Answers: Approve All,Review Individual
+          Question: |
+            <p><strong>Manager Access Review Required</strong></p>
+            <p>Please review and approve the access permissions for {{variables.user_name_display}}.</p>
+            <p><strong>User Decisions Summary:</strong></p>
+            <p>{{prettify_json(variables.user_decisions)}}</p>
+            <p><strong>Instructions:</strong></p>
+            <ul>
+              <li>Select "Approve All" to confirm all user decisions</li>
+              <li>Select "Review Individual" to override specific decisions</li>
+              <li>HIGH RISK permissions require special attention</li>
+            </ul>
+            <p>Review Deadline: {{add(now(), "48h")}}</p>
+          Subject: Manager Access Review Approval - {{variables.user_name_display}}
+          To: '{{variables.manager_email}}'
+          default_timeout_response: Keep
+          timeout: 2880
+      - action: internal.ifCondition
+        id: S18
+        name: Check if Manager Individual Review Needed
+        inputs:
+          condition:
+            sentence:
+              - lvalue: '{{steps.S17.output}}'
+                op: Equals
+                rvalue: Review Individual
+        steps:
+          - action: internal.ifTrueBranch
+            id: S19
+            steps:
+              - action: internal.for
+                id: S20
+                name: Loop Through Permissions for Manager Review
+                inputs:
+                  items: '{{variables.user_decisions}}'
+                steps:
+                  - action: system.AskQuestionViaEmailV2
+                    id: S21
+                    name: Ask Manager Permission Decision
+                    inputs:
+                      Answers: Approve,Override
+                      Question: |
+                        <p><strong>Manager Permission Review</strong></p>
+                        <p><strong>Permission:</strong> {{steps.S20.item.name}}</p>
+                        <p><strong>Type:</strong> {{steps.S20.item.type}}</p>
+                        <p><strong>User Decision:</strong> {{steps.S20.item.user_decision}}</p>
+                        <p><strong>Risk Level:</strong> {{steps.S20.item.risk_level}}</p>
+                        <p>Do you approve this decision?</p>
+                      Subject: Manager Review - {{steps.S20.item.name}}
+                      To: '{{variables.manager_email}}'
+                      default_timeout_response: Approve
+                      timeout: 1440
+                  - action: core.pythonV2
+                    id: S22
+                    name: Record Manager Decision
+                    inputs:
+                      cli_version: 3.13.9
+                      code: |
+                        import json
+                        perm = context.steps.S20.item
+                        decision = context.steps.S21.output
+                        if decision == 'Override':
+                            perm['manager_decision'] = 'Revoke'
+                        else:
+                            perm['manager_decision'] = perm['user_decision']
+                        perm['manager_decision_timestamp'] = context.metadata.start_time
+                        print(json.dumps(perm))
+                  - action: internal.append_list
+                    id: S23
+                    name: Append Manager Decision
+                    inputs:
+                      item: '{{steps.S22.output}}'
+                      name: manager_decisions
+          - action: internal.ifFalseBranch
+            id: S24
+            steps:
+              - action: core.pythonV2
+                id: S25
+                name: Mark All as Approved by Manager
+                inputs:
+                  cli_version: 3.13.9
+                  code: |
+                    import json
+                    perms = context.variables.user_decisions
+                    for perm in perms:
+                        perm['manager_decision'] = perm['user_decision']
+                        perm['manager_decision_timestamp'] = context.metadata.start_time
+                    print(json.dumps(perms))
+              - action: internal.SetVariables
+                id: S26
+                name: Set All Manager Decisions
+                inputs:
+                  Variables:
+                    - Name: manager_decisions
+                      Type: List
+                      Value: '{{steps.S25.output}}'
+      - action: core.pythonV2
+        id: S27
+        name: Detect Conflicts and Generate Audit Log
+        inputs:
+          cli_version: 3.13.9
+          code: "import json\ndecisions = context.variables.manager_decisions or []\nconflicts = []\naudit_entries = []\n\nfor perm in decisions:\n    user_dec = perm.get('user_decision')\n    mgr_dec = perm.get('manager_decision')\n    \n    # Detect conflicts\n    if user_dec == 'Keep' and mgr_dec == 'Revoke':\n        conflicts.append({\n            'permission_id': perm.get('id'),\n            'permission_name': perm.get('name'),\n            'user_decision': user_dec,\n            'manager_decision': mgr_dec,\n            'risk_level': perm.get('risk_level'),\n            'requires_escalation': True\n        })\n    \n    # Create audit entry\n    audit_entries.append({\n        'permission_id': perm.get('id'),\n        'permission_name': perm.get('name'),\n        'type': perm.get('type'),\n        'user_decision': user_dec,\n        'manager_decision': mgr_dec,\n        'final_decision': mgr_dec,\n        'timestamp': context.metadata.start_time,\n        'execution_id': context.metadata.execution_id\n    })\n\nresult = {\n    'conflicts': conflicts,\n    'audit_log': audit_entries\n}\nprint(json.dumps(result))\n"
+      - action: internal.print
+        id: S44
+        name: Print
+        inputs:
+          text: '{{steps.S27.output}}'
+      - action: internal.SetVariables
+        id: S28
+        name: Store Conflicts and Audit Log
+        inputs:
+          Variables:
+            - Name: conflicts
+              Type: List
+              Value: '{{steps.S27.output.conflicts == null || empty(steps.S27.output.conflicts) ? [] : steps.S27.output.conflicts}}'
+            - Name: audit_log
+              Type: List
+              Value: '{{steps.S27.output.audit_log == null || empty(steps.S27.output.audit_log) ? [] : steps.S27.output.audit_log}}'
+      - id: S46
+        text: When an empty list is assigned and then variable is referenced a "null" value is added into the list.
+      - action: internal.print
+        id: S45
+        name: Print
+        inputs:
+          text: '{{variables.conflicts}}'
+      - action: internal.ifCondition
+        id: S29
+        name: Check if Conflicts Exist
+        inputs:
+          condition:
+            sentence:
+              - lvalue: '{{len(steps.S27.output.conflicts)}}'
+                op: Greater than
+                rvalue: "0"
+        steps:
+          - action: internal.ifTrueBranch
+            id: S30
+            steps:
+              - action: system.AskQuestionViaEmailV2
+                id: S31
+                name: Escalate Conflicts to Escalation Contact
+                inputs:
+                  Answers: Revoke,Keep
+                  Question: |
+                    <p><strong>Access Review Conflict Escalation</strong></p>
+                    <p>The following conflicts require escalation:</p>
+                    <p>{{prettify_json(variables.conflicts)}}</p>
+                    <p><strong>Conflict Details:</strong></p>
+                    <ul>
+                      <li>User wants to KEEP access</li>
+                      <li>Manager recommends REVOKE</li>
+                      <li>Please review and provide final decision</li>
+                    </ul>
+                  Subject: ESCALATION REQUIRED - Access Review Conflicts for {{variables.user_name_display}}
+                  To: '{{inputs.escalation_email}}'
+                  default_timeout_response: Keep
+                  timeout: 1440
+              - action: core.pythonV2
+                id: S32
+                name: Update Decisions with Escalation Result
+                inputs:
+                  cli_version: 3.13.9
+                  code: |
+                    import json
+                    decisions = context.variables.manager_decisions or []
+                    escalation_decision = context.steps.S31.output
+                    conflicts = context.variables.conflicts or []
+
+                    conflict_ids = [c['permission_id'] for c in conflicts]
+
+                    for perm in decisions:
+                        if perm.get('id') in conflict_ids:
+                            perm['final_decision'] = escalation_decision
+                            perm['escalation_decision'] = escalation_decision
+                            perm['escalation_timestamp'] = context.metadata.start_time
+
+                    print(json.dumps(decisions))
+              - action: internal.SetVariables
+                id: S33
+                name: Update Manager Decisions with Escalation
+                inputs:
+                  Variables:
+                    - Name: manager_decisions
+                      Type: List
+                      Value: '{{steps.S32.output}}'
+          - action: internal.ifFalseBranch
+            id: S34
+      - action: internal.ifCondition
+        id: S35
+        name: Check if Auto-Revocation Enabled
+        inputs:
+          condition:
+            sentence:
+              - lvalue: '{{inputs.enable_auto_revocation}}'
+                op: Equals
+                rvalue: "true"
+        steps:
+          - action: internal.ifTrueBranch
+            id: S36
+            steps:
+              - action: core.pythonV2
+                id: S37
+                name: Identify Permissions to Revoke
+                inputs:
+                  cli_version: 3.13.9
+                  code: |
+                    import json
+                    decisions = context.variables.manager_decisions or []
+                    to_revoke = []
+
+                    for perm in decisions:
+                        final_dec = perm.get('final_decision') or perm.get('manager_decision')
+                        if final_dec == 'Revoke':
+                            to_revoke.append({
+                                'id': perm.get('id'),
+                                'name': perm.get('name'),
+                                'type': perm.get('type'),
+                                'source': perm.get('source')
+                            })
+
+                    print(json.dumps(to_revoke))
+              - action: internal.SetVariables
+                id: S38
+                name: Store Revocation List
+                inputs:
+                  Variables:
+                    - Name: revoked_permissions
+                      Type: List
+                      Value: '{{steps.S37.output}}'
+              - action: internal.print
+                id: S39
+                name: Log Revocation Actions
+                inputs:
+                  text: |
+                    REVOCATION ACTIONS INITIATED:
+                    {{prettify_json(variables.revoked_permissions)}}
+
+                    NOTE: Actual IAM policy removal would be implemented here with aws.IAM_DetachUserPolicy or aws.IAM_DeleteUserPolicy actions
+          - action: internal.ifFalseBranch
+            id: S40
+      - action: core.pythonV2
+        id: S41
+        name: Generate Final Summary Report
+        inputs:
+          cli_version: 3.13.9
+          code: |
+            import json
+            from datetime import datetime
+
+            decisions = context.variables.manager_decisions or []
+            conflicts = context.steps.S27.output.conflicts or []
+            audit_log = context.variables.audit_log or []
+
+            kept = [d for d in decisions if (d.get('final_decision') or d.get('manager_decision')) == 'Keep']
+            revoked = [d for d in decisions if (d.get('final_decision') or d.get('manager_decision')) == 'Revoke']
+
+            summary = {
+                'review_metadata': {
+                    'user': context.metadata.user_email,
+                    'execution_id': context.metadata.execution_id,
+                    'execution_url': context.metadata.execution_url,
+                    'timestamp': context.metadata.start_time,
+                    'automation_name': context.metadata.automation_name
+                },
+                'review_summary': {
+                    'total_permissions_reviewed': len(decisions),
+                    'permissions_kept': len(kept),
+                    'permissions_revoked': len(revoked),
+                    'conflicts_detected': len(conflicts),
+                    'conflicts_escalated': len([c for c in conflicts if c.get('requires_escalation')])
+                },
+                'permissions_kept': kept,
+                'permissions_revoked': revoked,
+                'conflicts': conflicts,
+                'audit_log': audit_log
+            }
+
+            print(json.dumps(summary, indent=2))
+      - action: internal.print
+        id: S42
+        name: Print Final Summary
+        inputs:
+          text: |-
+            ========================================
+            USER ACCESS REVIEW - FINAL SUMMARY
+            ========================================
+
+            User: {{variables.user_name_display}}
+            Review Date: {{variables.review_timestamp}}
+
+            DECISIONS SUMMARY:
+            {{steps.S41.output}}
+
+            ========================================
+            Review Complete - Audit log stored for compliance
+            ========================================

@@ -1,0 +1,7 @@
+{
+  "S5": {
+    "slack.SendMessageV3": {
+      "completed": "{\n  \"ok\": true,\n  \"channel\": \"C03L2S98MM4\",\n  \"ts\": \"1668526867.176019\",\n  \"message\": {\n    \"bot_id\": \"B02PJCV1QKB\",\n    \"type\": \"message\",\n    \"text\": \"example message text\",\n    \"user\": \"U02P2RBCW6R\",\n    \"ts\": \"1668526867.176019\",\n    \"app_id\": \"A02NB62TUMN\",\n    \"blocks\": [\n      {\n        \"type\": \"rich_text\",\n        \"block_id\": \"uLIbW\",\n        \"elements\": [\n          {\n            \"type\": \"rich_text_section\",\n            \"elements\": [\n              {\n                \"type\": \"text\",\n                \"text\": \"example message text\"\n              }\n            ]\n          }\n        ]\n      }\n    ],\n    \"team\": \"T01NVABR4UW\",\n    \"bot_profile\": {\n      \"id\": \"B02PJCV1QKB\",\n      \"app_id\": \"A02NB62TUMN\",\n      \"name\": \"Blink\",\n      \"icons\": {\n        \"image_36\": \"https://avatars.slack-edge.com/2021-12-16/2842727097478_e542ce7abd1ea0ec4846_36.jpg\",\n        \"image_48\": \"https://avatars.slack-edge.com/2021-12-16/2842727097478_e542ce7abd1ea0ec4846_48.jpg\",\n        \"image_72\": \"https://avatars.slack-edge.com/2021-12-16/2842727097478_e542ce7abd1ea0ec4846_72.jpg\"\n      },\n      \"deleted\": false,\n      \"updated\": 1639646274,\n      \"team_id\": \"T01NVABR4UW\"\n    }\n  }\n}\n"
+    }
+  }
+}
