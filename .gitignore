@@ -34,3 +34,6 @@ htmlcov/
 !.vscode/settings.json
 .idea/
 .DS_Store
+
+# blink-playbook-review: execution data harvested from the tenant (review.py observe)
+.claude/skills/blink-playbook-review/observed.local.json
