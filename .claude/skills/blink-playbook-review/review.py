@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
 """Evaluate Blink playbooks for error handling, failure handling, timeouts, scaling and optimization.
 
-  uv run .claude/skills/blink-playbook-review/review.py check [PATH ...] [--branch draft|public|both]
-        [--min-severity info|warn|error] [--json] [--observed FILE] [--limits FILE]
-  uv run .claude/skills/blink-playbook-review/review.py observe [--playbook ID ...] [--executions N] [--out FILE]
+  uv run .claude/skills/blink-playbook-review/review.py check [TARGET ...] [--diff] [--branch draft|public|both]
+        [--min-severity info|warn|error] [--json] [--observed FILE | --no-observed] [--limits FILE]
+  uv run .claude/skills/blink-playbook-review/review.py observe [--playbook TARGET ...] [--executions N] [--out FILE]
   uv run .claude/skills/blink-playbook-review/review.py rules
+
+TARGET: a playbook folder slug (hello-world), Blink name ("Hello World"), playbook id, or a path.
+`--diff` reviews the draft and marks each finding NEW when the published version does not have it, and lists FIXED ones.
+Intentional findings go in <playbook>/review.json: {"ignore": [{"rule": "...", "step": "S7", "reason": "..."}]}.
 
 `check` reads <branch>/playbook.yaml and <branch>/full_playbook.json (playbook settings) of the synced playbooks.
 `observe` reads this tenant's execution step results (read-only GETs) and saves per-step effective timeouts,
 durations and failure categories to observed.local.json, which `check` then uses. It stores categories, not raw
 error text, so no step output leaves Blink.
 
-Exit codes: 0 no errors, 1 at least one error-severity finding (or API error), 2 usage error.
+Exit codes: 0 no errors, 1 at least one unsuppressed error-severity finding (or API error), 2 usage error.
 """
 
 from __future__ import annotations
@@ -519,21 +523,61 @@ def check_observed(steps: list[Step], pid: str, observed: dict, limits: dict, ad
 
 # ---------------------------------------------------------------- targets
 
+BRANCHES = ("draft", "public")
+SUPPRESS_FILE = "review.json"  # hand-written, <playbook>/review.json; pull never touches it
+
+
+def local_playbooks() -> list[tuple[Path, dict]]:
+    out = []
+    for m in sorted(WORKSPACES.glob("*/playbooks/*/metadata.json")):
+        try:
+            out.append((m.parent, json.loads(m.read_text(encoding="utf-8"))))
+        except (OSError, json.JSONDecodeError):
+            continue
+    return out
+
+
+def resolve(target: str) -> Path:
+    """A path, a playbook folder slug, a Blink playbook name (any case) or a playbook id -> existing path."""
+    p = Path(target)
+    if p.exists():
+        return p.resolve()
+    hits = [d for d, meta in local_playbooks()
+            if target in (meta.get("id"), d.name) or str(meta.get("name", "")).lower() == target.lower()]
+    if len(hits) == 1:
+        return hits[0]
+    if not hits:
+        raise SystemExit(f"error: no playbook matches '{target}' (give a path, folder slug, Blink name or id)")
+    raise SystemExit(f"error: '{target}' matches several playbooks: " + ", ".join(rel(h) for h in hits))
+
+
+def playbook_root(d: Path) -> Path:
+    return d.parent if d.name in BRANCHES else d
+
+
+def playbook_id(root: Path) -> str:
+    m = root / "metadata.json"
+    if m.exists():
+        return json.loads(m.read_text(encoding="utf-8")).get("id", "")
+    for b in BRANCHES:
+        f = root / b / "full_playbook.json"
+        if f.exists():
+            return json.loads(f.read_text(encoding="utf-8")).get("id", "")
+    return ""
+
 
 def branch_dirs(paths: list[str], branch: str) -> list[Path]:
-    branches = ("draft", "public") if branch == "both" else (branch,)
+    branches = BRANCHES if branch == "both" else (branch,)
     found: list[Path] = []
-    roots = [Path(p).resolve() for p in paths] or [WORKSPACES]
+    roots = [resolve(p) for p in paths] or [WORKSPACES]
     for root in roots:
         if root.is_file():
             root = root.parent
         if (root / "playbook.yaml").exists():
             found.append(root)
             continue
-        if not root.exists():
-            raise SystemExit(f"error: {root} does not exist")
         for y in sorted(root.rglob("playbook.yaml")):
-            if y.parent.name in branches:
+            if y.parent.name in branches and y.parent not in found:
                 found.append(y.parent)
     return found
 
@@ -545,13 +589,63 @@ def rel(p: Path) -> str:
         return str(p)
 
 
+def load_suppressions(root: Path) -> list[dict]:
+    f = root / SUPPRESS_FILE
+    if not f.exists():
+        return []
+    try:
+        entries = json.loads(f.read_text(encoding="utf-8")).get("ignore") or []
+    except (json.JSONDecodeError, AttributeError) as e:
+        raise SystemExit(f"error: {rel(f)}: {e}") from e
+    for i, e in enumerate(entries):
+        if not isinstance(e, dict) or e.get("rule") not in RULES or not str(e.get("reason", "")).strip():
+            raise SystemExit(f"error: {rel(f)} ignore[{i}] needs a known 'rule' and a non-empty 'reason': {e}")
+        if e.get("branch") not in (None, *BRANCHES):
+            raise SystemExit(f"error: {rel(f)} ignore[{i}] branch must be draft or public")
+    return entries
+
+
+def suppressed_by(f: Finding, e: dict, branch: str) -> bool:
+    step = e.get("step")
+    return (f.rule == e["rule"] and e.get("branch") in (None, branch)
+            and (not step or f.step == step or f.step.startswith(f"{step} ")))
+
+
 def review_dir(d: Path, limits: dict, observed: dict | None) -> dict:
     pb = yaml.safe_load((d / "playbook.yaml").read_text(encoding="utf-8")) or {}
     fp = d / "full_playbook.json"
     settings = json.loads(fp.read_text(encoding="utf-8")) if fp.exists() else {}
+    root = playbook_root(d)
+    pid = playbook_id(root) or settings.get("id", "")
+    if pid and not settings.get("id"):
+        settings = {**settings, "id": pid}
     findings = check_playbook(pb, settings, limits, observed)
-    return {"path": rel(d), "name": pb.get("name", d.parent.name), "automation_type": pb.get("automation_type", ""),
-            "steps": len(all_steps(pb)), "findings": findings}
+    rules = load_suppressions(root)
+    kept, hidden = [], []
+    for f in findings:
+        (hidden if any(suppressed_by(f, e, d.name) for e in rules) else kept).append(f)
+    stale = [e for e in rules if e.get("branch") in (None, d.name)
+             and not any(suppressed_by(f, e, d.name) for f in findings)]
+    rec = ((observed or {}).get("playbooks") or {}).get(pid)
+    return {"path": rel(d), "branch": d.name, "id": pid, "slug": root.name, "name": pb.get("name", root.name),
+            "automation_type": pb.get("automation_type", ""), "steps": len(all_steps(pb)),
+            "observed": {"at": rec.get("observed_at") or (observed or {}).get("generated_at"),
+                         "executions": rec.get("executions")} if rec else None,
+            "findings": kept, "suppressed": hidden, "stale_suppressions": stale}
+
+
+def finding_key(f: Finding) -> tuple:
+    """Identity of a finding across branches: rule, step id, message with the numbers blanked."""
+    return f.rule, f.step.split(" ")[0], re.sub(r"\d+(\.\d+)?", "#", f.message)
+
+
+def diff_reports(draft: dict, public: dict | None) -> dict:
+    pub = {finding_key(f) for f in (public or {}).get("findings", [])}
+    drf = {finding_key(f) for f in draft["findings"]}
+    draft["new"] = [finding_key(f) not in pub for f in draft["findings"]]
+    draft["fixed"] = [f for f in (public or {}).get("findings", []) if finding_key(f) not in drf]
+    draft["baseline"] = public["path"] if public else None
+    return draft
 
 
 # ---------------------------------------------------------------- observe
@@ -581,24 +675,51 @@ def classify(err: str) -> str:
     return m.group(1) if m else "other"
 
 
+UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
+
+
+def target_ids(targets: list[str]) -> list[str]:
+    ids = []
+    for t in targets:
+        try:
+            pid = playbook_id(playbook_root(resolve(t)))
+        except SystemExit:
+            if not UUID.match(t):
+                raise
+            pid = t  # a playbook not synced locally
+        if not pid:
+            raise SystemExit(f"error: no playbook id found for '{t}'")
+        ids.append(pid)
+    return ids
+
+
 def observe(args) -> int:
     sys.path.insert(0, str(REPO / ".claude/skills/blink-api"))
     from blink import BlinkError, api_call  # noqa: PLC0415
 
     try:
-        listing = api_call("GET", "/workspace/{ws_id}/executions", ws=args.ws, retries=3,
-                           q={"sort": ["-created_at"], "limit": args.executions, "offset": 0,
-                              "select": ["id", "playbook_id", "playbook_name", "state"]})
+        ids = target_ids(args.playbook or [])
+    except SystemExit as e:
+        print(e, file=sys.stderr)
+        return 2
+    sel = ["id", "playbook_id", "playbook_name", "state"]
+    queries = ([{"filter": {"playbook_id": {"$eq": pid}}} for pid in ids] or [{}])
+    execs: list[dict] = []
+    try:
+        for q in queries:
+            listing = api_call("GET", "/workspace/{ws_id}/executions", ws=args.ws, retries=3,
+                               q={**q, "sort": ["-created_at"], "limit": args.executions, "offset": 0, "select": sel})
+            execs += [e for e in listing.get("results") or [] if not ids or e.get("playbook_id") in ids]
     except BlinkError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
-    execs = [e for e in listing.get("results") or [] if not args.playbook or e.get("playbook_id") in args.playbook]
-    data: dict = {"generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "executions": len(execs),
-                  "truncated_executions": 0, "playbooks": {}, "actions": {}}
+    now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     steps_acc: dict = defaultdict(lambda: {"runs": 0, "timeouts": set(), "max_s": 0.0, "failures": Counter(),
                                            "action": "", "max_iterations": 0})
     act_acc: dict = defaultdict(lambda: {"runs": 0, "timeouts": Counter(), "max_s": 0.0, "failures": Counter()})
     names: dict = {}
+    count: Counter = Counter()
+    truncated = 0
     for i, e in enumerate(execs, 1):
         if sys.stderr.isatty():
             print(f"\r{i}/{len(execs)} executions", end="", file=sys.stderr)
@@ -608,9 +729,10 @@ def observe(args) -> int:
             print(f"\nskip {e['id']}: {err}", file=sys.stderr)
             continue
         results = res.get("results") or []
-        if len(results) >= data_cap(res):
-            data["truncated_executions"] += 1
+        if len(results) >= int(res.get("limit") or 50):
+            truncated += 1
         names[e["playbook_id"]] = e.get("playbook_name", "")
+        count[e["playbook_id"]] += 1
         for s in results:
             dur = max(0, (s.get("finished_at") or 0) - (s.get("started_at") or 0)) / 1000
             fail = classify(s["error_data"]) if s.get("state") == "Failed" and s.get("error_data") else None
@@ -625,24 +747,33 @@ def observe(args) -> int:
             st["max_iterations"] = max(st["max_iterations"],
                                        (s.get("billed_state_counts") or {}).get("current_iteration") or 0)
             act_acc[s["action"]]["timeouts"][str(s.get("timeout") or 0)] += 1
-    print(file=sys.stderr)
+    if sys.stderr.isatty():
+        print(file=sys.stderr)
+
+    out = Path(args.out)
+    data: dict = {"playbooks": {}}
+    if out.exists() and ids:  # scoped run: keep the other playbooks' data
+        try:
+            data = json.loads(out.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            data = {"playbooks": {}}
+    data.pop("actions", None)
+    data["generated_at"] = now
+    fresh: dict = {pid: {"name": names.get(pid, ""), "observed_at": now, "executions": count[pid], "steps": {}}
+                   for pid in (ids or count)}
     for (pid, sid), v in steps_acc.items():
-        pb = data["playbooks"].setdefault(pid, {"name": names.get(pid, ""), "steps": {}})
-        pb["steps"][sid] = {**v, "timeouts": sorted(v["timeouts"]), "failures": dict(v["failures"])}
-    for a, v in sorted(act_acc.items()):
-        data["actions"][a] = {**v, "timeouts": dict(v["timeouts"]), "failures": dict(v["failures"])}
-    Path(args.out).write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    print(f"wrote {rel(Path(args.out))}: {len(execs)} executions, {len(data['playbooks'])} playbooks, "
-          f"{len(data['actions'])} actions, {data['truncated_executions']} possibly truncated")
+        fresh[pid]["steps"][sid] = {**v, "timeouts": sorted(v["timeouts"]), "failures": dict(v["failures"])}
+    data.setdefault("playbooks", {}).update(fresh)
+    out.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(f"wrote {rel(out)}: {len(execs)} executions of {len(fresh)} playbook(s), {truncated} possibly truncated")
+    for pid in ids:
+        if not count[pid]:
+            print(f"  no executions recorded for {pid}: test-run the draft in Blink, then observe again")
     print(f"{'action':40} {'runs':>5} {'eff. timeout s':>15} {'max s':>7}  failures")
-    for a, v in data["actions"].items():
+    for a, v in sorted(act_acc.items()):
         print(f"{a:40} {v['runs']:>5} {','.join(sorted(v['timeouts'])):>15} {v['max_s']:>7}  "
               + ", ".join(f"{k} x{n}" for k, n in v["failures"].items()))
     return 0
-
-
-def data_cap(res: dict) -> int:
-    return int(res.get("limit") or 50)
 
 
 # ---------------------------------------------------------------- output
@@ -650,28 +781,55 @@ def data_cap(res: dict) -> int:
 
 def print_text(reports: list[dict], min_sev: str) -> None:
     rank = SEVERITIES.index(min_sev)
-    totals = Counter()
+    totals: Counter = Counter()
     for r in reports:
-        shown = [f for f in r["findings"] if SEVERITIES.index(f.severity) >= rank]
-        shown.sort(key=lambda f: (-SEVERITIES.index(f.severity), f.category, f.rule))
+        flags = r.get("new")
+        shown = [(f, flags[i] if flags else None) for i, f in enumerate(r["findings"])
+                 if SEVERITIES.index(f.severity) >= rank]
+        shown.sort(key=lambda x: (-SEVERITIES.index(x[0].severity), x[0].category, x[0].rule))
         print(f"\n{r['path']}  ({r['name']}, {r['automation_type']}, {r['steps']} steps)")
+        if r["observed"]:
+            print(f"  recorded runs: {r['observed']['executions'] or '?'} executions, observed {r['observed']['at']}")
+        elif r["branch"] == "draft":
+            print(f"  recorded runs: none; test-run it in Blink, then `observe --playbook {r['slug']}`")
+        if "new" in r:
+            print(f"  compared with {r['baseline'] or 'nothing (never published)'}: NEW = not in the public version")
         if not shown:
             print("  no findings")
-        for f in shown:
+        for f, new in shown:
             totals[f.severity] += 1
-            print(f"  {f.severity.upper():5} {f.rule:18} [{f.step}] {f.message}")
+            mark = "NEW " if new else "    " if new is not None else ""
+            print(f"  {mark}{f.severity.upper():5} {f.rule:18} [{f.step}] {f.message}")
             if f.fix:
-                print(f"        fix: {f.fix}")
+                print(f"        {' ' * len(mark)}fix: {f.fix}")
+        for f in r.get("fixed", []):
+            print(f"  FIXED {f.rule:18} [{f.step}] {f.message}")
+        if r["suppressed"]:
+            print(f"  suppressed by {SUPPRESS_FILE}: " + ", ".join(f"{f.rule} [{f.step.split(' ')[0]}]"
+                                                                  for f in r["suppressed"]))
+        for e in r["stale_suppressions"]:
+            print(f"  STALE suppression in {SUPPRESS_FILE} (matches nothing, remove it): {e}")
     print(f"\n{totals['error']} error(s), {totals['warn']} warning(s), {totals['info']} info "
           f"in {len(reports)} playbook branch(es)")
+
+
+def to_json(r: dict) -> dict:
+    out = {**r, "findings": [asdict(f) for f in r["findings"]], "suppressed": [asdict(f) for f in r["suppressed"]]}
+    if "new" in r:
+        out["findings"] = [{**f, "new": n} for f, n in zip(out["findings"], r["new"], strict=True)]
+        out["fixed"] = [asdict(f) for f in r["fixed"]]
+        out.pop("new")
+    return out
 
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sp = p.add_subparsers(dest="cmd", required=True)
     c = sp.add_parser("check", help="review synced playbook YAML (offline)")
-    c.add_argument("paths", nargs="*", help="playbook dir, branch dir or playbook.yaml (default: all)")
+    c.add_argument("targets", nargs="*", help="playbook folder slug, Blink name, playbook id, playbook dir, branch dir "
+                   "or playbook.yaml (default: all)")
     c.add_argument("--branch", choices=["draft", "public", "both"], default="both")
+    c.add_argument("--diff", action="store_true", help="review draft and mark findings NEW vs the public version")
     c.add_argument("--min-severity", choices=SEVERITIES, default="info")
     c.add_argument("--json", action="store_true")
     c.add_argument("--limits", default=str(LIMITS_FILE))
@@ -679,8 +837,8 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--no-observed", action="store_true", help="ignore recorded execution data")
     o = sp.add_parser("observe", help="harvest effective timeouts, durations, failures from execution history")
     o.add_argument("--ws", default=None, help="workspace id (default BLINK_WS_ID)")
-    o.add_argument("--playbook", action="append", help="playbook id (repeatable)")
-    o.add_argument("--executions", type=int, default=200, help="most recent N executions (max 1000)")
+    o.add_argument("--playbook", action="append", help="slug, name, id or dir (repeatable); default: whole workspace")
+    o.add_argument("--executions", type=int, default=200, help="most recent N executions per query (max 1000)")
     o.add_argument("--out", default=str(OBSERVED_FILE))
     sp.add_parser("rules", help="list the rules")
     a = p.parse_args(argv)
@@ -701,18 +859,24 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {a.observed} not found", file=sys.stderr)
         return 2
     try:
-        dirs = branch_dirs(a.paths, a.branch)
+        if a.diff:
+            roots = list(dict.fromkeys(playbook_root(d) for d in branch_dirs(a.targets, "both")))
+            reports = []
+            for root in roots:
+                if not (root / "draft" / "playbook.yaml").exists():
+                    continue
+                pub = root / "public" / "playbook.yaml"
+                reports.append(diff_reports(review_dir(root / "draft", limits, observed),
+                                            review_dir(root / "public", limits, observed) if pub.exists() else None))
+        else:
+            reports = [review_dir(d, limits, observed) for d in branch_dirs(a.targets, a.branch)]
     except SystemExit as e:
         print(e, file=sys.stderr)
         return 2
-    reports = [review_dir(d, limits, observed) for d in dirs]
     if a.json:
         print(json.dumps({"observed": observed.get("generated_at") if observed else None,
-                          "reports": [{**r, "findings": [asdict(f) for f in r["findings"]]} for r in reports]},
-                         indent=2))
+                          "reports": [to_json(r) for r in reports]}, indent=2))
     else:
-        if observed:
-            print(f"using recorded execution data from {observed.get('generated_at')} ({rel(obs_path)})")
         print_text(reports, a.min_severity)
     rank = SEVERITIES.index(a.min_severity)
     errors = any(f.severity == "error" for r in reports for f in r["findings"] if SEVERITIES.index(f.severity) >= rank)

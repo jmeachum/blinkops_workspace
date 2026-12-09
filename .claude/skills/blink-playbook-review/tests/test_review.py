@@ -252,33 +252,130 @@ def test_classify(err, cat):
     assert rv.classify(err) == cat
 
 
-def test_observe_with_fake_api(monkeypatch, tmp_path, capsys):
+PID = "11111111-2222-3333-4444-555555555555"
+
+
+@pytest.fixture
+def fake_ws(tmp_path, monkeypatch):
+    """workspaces/ws/playbooks/my-pb with a draft and a public branch; review.py pointed at it."""
+    root = tmp_path / "workspaces" / "ws" / "playbooks" / "my-pb"
+    for b in ("draft", "public"):
+        (root / b).mkdir(parents=True)
+        (root / b / "full_playbook.json").write_text(json.dumps({"id": PID, "custom_timeout": 0}))
+    (root / "metadata.json").write_text(json.dumps({"id": PID, "name": "My PB"}))
+    (root / "public" / "playbook.yaml").write_text(wf("""
+- {action: core.bash, id: S1, inputs: {code: "echo {{inputs.a}}"}}
+- {action: internal.print, id: S2, name: Print, inputs: {text: hi}}
+""", "inputs:\n  a: {type: text}\n"))
+    (root / "draft" / "playbook.yaml").write_text(wf("""
+- {action: core.bash, id: S1, inputs: {code: "echo {{inputs.a}} {{inputs.b}}"}}
+""", "inputs:\n  a: {type: text}\n"))
+    other = tmp_path / "workspaces" / "ws" / "playbooks" / "other"
+    other.mkdir(parents=True)
+    (other / "metadata.json").write_text(json.dumps({"id": "x", "name": "my pb"}))
+    (tmp_path / "workspaces" / "ws" / "playbooks" / "broken").mkdir()
+    (tmp_path / "workspaces" / "ws" / "playbooks" / "broken" / "metadata.json").write_text("{")
+    monkeypatch.setattr(rv, "WORKSPACES", tmp_path / "workspaces")
+    return root
+
+
+def test_resolve_targets(fake_ws):
+    assert rv.resolve("my-pb") == fake_ws and rv.resolve(PID) == fake_ws
+    assert rv.resolve(str(fake_ws / "draft")) == fake_ws / "draft"
+    with pytest.raises(SystemExit, match="several"):
+        rv.resolve("My PB")  # both names match case-insensitively
+    with pytest.raises(SystemExit, match="no playbook"):
+        rv.resolve("nope")
+    remote = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"  # not synced locally, accepted as a raw id
+    assert rv.target_ids(["my-pb", remote]) == [PID, remote]
+    (fake_ws / "metadata.json").unlink()
+    assert rv.playbook_id(fake_ws) == PID  # falls back to full_playbook.json
+    for b in ("draft", "public"):
+        (fake_ws / b / "full_playbook.json").unlink()
+    assert rv.playbook_id(fake_ws) == ""
+    with pytest.raises(SystemExit, match="no playbook id"):
+        rv.target_ids([str(fake_ws)])
+
+
+def test_diff_marks_new_and_fixed(fake_ws, capsys):
+    assert rv.main(["check", "my-pb", "--diff", "--no-observed"]) == 1
+    out = capsys.readouterr().out
+    assert "NEW ERROR EH-REF-INPUT" in out and "FIXED OP-DEBUG-PRINT" in out
+    assert "    WARN  EH-TEMPLATE-SHELL" in out  # in both versions: not NEW
+    assert "observe --playbook my-pb" in out
+    rv.main(["check", PID, "--diff", "--json", "--no-observed"])
+    rep = json.loads(capsys.readouterr().out)["reports"][0]
+    assert {f["rule"]: f["new"] for f in rep["findings"]}["EH-REF-INPUT"] is True
+    assert [f["rule"] for f in rep["fixed"]] == ["OP-DEBUG-PRINT"]
+    for f in (fake_ws / "public").iterdir():
+        f.unlink()
+    (fake_ws / "public").rmdir()
+    assert rv.main(["check", "my-pb", "--diff", "--no-observed"]) == 1
+    assert "never published" in capsys.readouterr().out
+    (fake_ws / "draft" / "playbook.yaml").unlink()
+    assert rv.main(["check", str(fake_ws / "draft"), "--diff"]) == 0  # nothing to diff
+
+
+def test_suppressions(fake_ws, capsys):
+    (fake_ws / "review.json").write_text(json.dumps({"ignore": [
+        {"rule": "EH-REF-INPUT", "step": "S1", "branch": "draft", "reason": "fixing in next version"},
+        {"rule": "EH-TEMPLATE-SHELL", "reason": "trusted input"},
+        {"rule": "SC-LOOP-ASK", "step": "S9", "reason": "old"},
+    ]}))
+    assert rv.main(["check", "my-pb", "--no-observed"]) == 0
+    out = capsys.readouterr().out
+    assert "suppressed by review.json: EH-REF-INPUT [S1], EH-TEMPLATE-SHELL [S1]" in out
+    assert out.count("STALE suppression") == 2  # SC-LOOP-ASK in draft and public
+    for bad in ({"ignore": [{"rule": "EH-REF-INPUT"}]}, {"ignore": [{"rule": "X", "reason": "r"}]},
+                {"ignore": [{"rule": "EH-REF-INPUT", "reason": "r", "branch": "main"}]}, "{"):
+        (fake_ws / "review.json").write_text(bad if isinstance(bad, str) else json.dumps(bad))
+        assert rv.main(["check", "my-pb"]) == 2
+
+
+def test_observe_scoped_and_merged(monkeypatch, tmp_path, capsys, fake_ws):
     steps = {"e1": [{"step_id": "S1", "action": "core.bash", "state": "Failed", "error_data": "command timed out",
                      "timeout": 60, "started_at": 0, "finished_at": 61000,
                      "billed_state_counts": {"current_iteration": 2}}],
              "e2": [{"step_id": "S1", "action": "core.bash", "state": "Completed", "timeout": 60,
                      "started_at": 0, "finished_at": 1000}]}
+    queries = []
 
     def fake(method, path, ws=None, q=None, retries=0, **kw):
         if path.endswith("/executions"):
-            return {"results": [{"id": "e1", "playbook_id": "p", "playbook_name": "P"},
-                                {"id": "e2", "playbook_id": "p", "playbook_name": "P"},
-                                {"id": "e3", "playbook_id": "p", "playbook_name": "P"},
+            queries.append(q)
+            return {"results": [{"id": "e1", "playbook_id": PID, "playbook_name": "My PB"},
+                                {"id": "e2", "playbook_id": PID, "playbook_name": "My PB"},
+                                {"id": "e3", "playbook_id": PID, "playbook_name": "My PB"},
                                 {"id": "e4", "playbook_id": "other"}]}
         eid = path.split("/")[-2]
         if eid == "e3":
             raise blink.BlinkError("gone")
-        return {"limit": 50, "results": steps[eid]}
+        return {"limit": 50, "results": steps.get(eid, [])}
 
     monkeypatch.setattr(blink, "api_call", fake)
     out = tmp_path / "obs.json"
-    assert rv.main(["observe", "--playbook", "p", "--out", str(out)]) == 0
+    out.write_text(json.dumps({"playbooks": {"keep": {"steps": {}}}, "actions": {}}))
+    assert rv.main(["observe", "--playbook", "my-pb", "--out", str(out)]) == 0
+    assert queries[0]["filter"] == {"playbook_id": {"$eq": PID}}
     data = json.loads(out.read_text())
-    s1 = data["playbooks"]["p"]["steps"]["S1"]
-    assert s1 == {"action": "core.bash", "runs": 2, "timeouts": [60], "max_s": 61.0, "failures": {"timeout": 1},
-                  "max_iterations": 2}
-    assert data["actions"]["core.bash"]["timeouts"] == {"60": 2} and data["executions"] == 3
+    assert set(data["playbooks"]) == {"keep", PID} and "actions" not in data  # merged, not overwritten
+    rec = data["playbooks"][PID]
+    assert rec["executions"] == 2 and rec["observed_at"] == data["generated_at"]
+    assert rec["steps"]["S1"] == {"action": "core.bash", "runs": 2, "timeouts": [60], "max_s": 61.0,
+                                  "failures": {"timeout": 1}, "max_iterations": 2}
     assert "core.bash" in capsys.readouterr().out
+    assert rv.main(["check", "my-pb", "--branch", "draft", "--observed", str(out)]) == 1
+    assert "recorded runs: 2 executions" in capsys.readouterr().out
+
+    out.write_text("{")  # corrupt file is replaced
+    assert rv.main(["observe", "--playbook", PID, "--out", str(out)]) == 0
+    assert "e4" not in out.read_text()
+    assert rv.main(["observe", "--out", str(out)]) == 0  # whole workspace: fresh file
+    assert set(json.loads(out.read_text())["playbooks"]) == {PID, "other"}
+    monkeypatch.setattr(blink, "api_call", lambda *a, **k: {"results": []})
+    assert rv.main(["observe", "--playbook", PID, "--out", str(out)]) == 0
+    assert "no executions recorded" in capsys.readouterr().out
+    assert rv.main(["observe", "--playbook", "nope", "--out", str(out)]) == 2
 
     def broken(*a, **k):
         raise blink.BlinkError("no auth")
@@ -296,7 +393,7 @@ def test_cli_check(tmp_path, capsys):
     obs.write_text(json.dumps({"generated_at": "now", "playbooks": {}}))
     assert rv.main(["check", str(tmp_path), "--observed", str(obs)]) == 1
     out = capsys.readouterr().out
-    assert "EH-REF-INPUT" in out and "using recorded execution data" in out
+    assert "EH-REF-INPUT" in out and "recorded runs: none" in out
     assert rv.main(["check", str(d / "playbook.yaml"), "--min-severity", "warn", "--no-observed", "--json"]) == 1
     assert json.loads(capsys.readouterr().out)["reports"][0]["findings"][0]["rule"]
     (d / "playbook.yaml").write_text(wf("- {action: internal.print, id: S1, name: Hi, inputs: {text: hi}}"))
