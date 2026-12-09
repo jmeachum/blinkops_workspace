@@ -41,7 +41,8 @@ API_HOST_SUFFIX = ".app.blinkops.com"
 # A Blink tenant name is a single DNS label; anything else could change the host the key is sent to.
 TENANT_RE = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 
-# Every endpoint in https://docs.blinkops.com/docs/api/api (paths relative to /api/v1).
+# Every endpoint in https://docs.blinkops.com/docs/api/api (paths relative to /api/v1),
+# plus the undocumented editor routes at the end.
 ENDPOINTS = [
     ("GET", "/user-workspaces", "List workspaces the API key's user can access"),
     ("GET", "/workspaces/{ws_id}", "Get workspace details"),
@@ -163,6 +164,13 @@ ENDPOINTS = [
     ),
     ("GET", "/workspace/{ws_id}/table/{table}", "List records from a table (RQL q)"),
     ("PUT", "/workspace/{ws_id}/table/{table}/fields/{field}", "Update table field"),
+    # Not in the public docs: the routes the UI editor uses (recorded 2026-12-09).
+    ("POST", "/workspace/{ws_id}/playbooks/validate", "Validate playbook YAML (undocumented)"),
+    (
+        "POST",
+        "/workspace/{ws_id}/playbooks/{id}/versions/{version_uuid}/save",
+        "Save draft YAML (undocumented)",
+    ),
 ]
 
 
@@ -356,6 +364,53 @@ def request(args, method, path, q=None, body=None, params=None, min_timeout=None
     print(result if isinstance(result, str) else json.dumps(result, indent=2))
 
 
+def validate_body(yaml_text):
+    return {"playbook": yaml_text, "advanced": False}
+
+
+def draft_validate(args):
+    """POST the YAML to the editor's validate route. Writes nothing; an empty 200 means valid."""
+    yaml_text = read_local_file(args.file, "YAML file")
+    request(args, "POST", "/workspace/{ws_id}/playbooks/validate", body=validate_body(yaml_text))
+
+
+def draft_save(args):
+    """Save YAML to a playbook's draft through the editor's save route.
+
+    The route needs the draft's playbook_version_id (path) and playbook_version_generation_id
+    (body), so read them from GET .../draft first. Writes over the open draft: needs --yes.
+    """
+    yaml_text = read_local_file(args.file, "YAML file")
+    base = f"/workspace/{{ws_id}}/playbooks/{seg(args.id)}"
+    if args.dry_run:  # send nothing, not even the read: show the save call with placeholders
+        request(
+            args, "POST", f"{base}/versions/VERSION_UUID/save",
+            body={"playbook": yaml_text, "generation_id": 0},
+        )  # fmt: skip
+        return
+    if not args.yes:
+        die("draft-save overwrites the playbook's draft; re-run with --yes (or --dry-run first)")
+    cfg = load_settings()
+    timeout = args.http_timeout or cfg.api_timeout
+    try:
+        draft = api_call("GET", f"{base}/draft", args.ws, timeout=timeout, retries=2)
+        if draft.get("branch") != "draft":
+            die(f"{args.id} has no draft to save to (got branch {draft.get('branch')!r})", 1)
+        vid = draft["playbook_version_id"]
+        gen = draft["playbook_version_generation_id"]
+        saved = api_call(
+            "POST", f"{base}/versions/{seg(vid)}/save", args.ws,
+            body={"playbook": yaml_text, "generation_id": gen}, timeout=timeout,
+        )  # fmt: skip
+    except BlinkError as e:
+        die(str(e), 1)
+    except KeyError as e:
+        die(f"draft response has no {e.args[0]}: the editor API may have changed", 1)
+    if isinstance(saved, dict):  # drop the empty Playbook object; its updated_at is stale
+        saved = {k: v for k, v in saved.items() if k not in ("Playbook", "updated_at")}
+    print(json.dumps(saved, indent=2))
+
+
 def rql(args, default_limit=None):
     q = load_json(args.q, "--q") if getattr(args, "q", None) else None
     if q is None and default_limit:
@@ -417,6 +472,20 @@ def main():
         s = sp.add_parser(name, help=f"GET {path}")
         s.add_argument("--q", help="RQL JSON (or @file)")
         s.set_defaults(list_path=path)
+
+    s = sp.add_parser(
+        "draft-validate",
+        help="check a YAML file with the editor's validate route (writes nothing)",
+    )
+    s.add_argument("file", help="playbook YAML file, inside the current directory")
+
+    s = sp.add_parser(
+        "draft-save",
+        help="save a YAML file over a playbook's draft (editor route, undocumented)",
+    )
+    s.add_argument("id", help="playbook id")
+    s.add_argument("file", help="playbook YAML file, inside the current directory")
+    s.add_argument("--yes", action="store_true", help="confirm overwriting the draft")
 
     s = sp.add_parser("playbook", help="get a playbook")
     s.add_argument("id")
@@ -495,6 +564,10 @@ def main():
         request(a, "GET", "/tenant/roles")
     elif hasattr(a, "list_path"):
         request(a, "GET", a.list_path, rql(a))
+    elif c == "draft-validate":
+        draft_validate(a)
+    elif c == "draft-save":
+        draft_save(a)
     elif c == "playbook":
         request(a, "GET", f"/workspace/{{ws_id}}/playbooks/{seg(a.id)}")
     elif c == "run":
