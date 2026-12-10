@@ -1,0 +1,6 @@
+name: Testing workflow-dev-skill draft
+automation_type: on_demand
+desc: Tests the blink-workflow-dev skill. Prints "This worked" from a Python package in this repo.
+steps: []
+workflow:
+  - section: Steps

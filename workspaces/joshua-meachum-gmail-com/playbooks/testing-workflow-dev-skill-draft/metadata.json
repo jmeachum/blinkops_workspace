@@ -1,0 +1,24 @@
+{
+  "draft": {
+    "active": false,
+    "automation_type": "on_demand",
+    "created_at": 1796861787517,
+    "created_by": "joshua.meachum@gmail.com",
+    "name": "Testing workflow-dev-skill draft",
+    "pack_id": "14f7e7c1-e937-46e7-acd0-911e04d24dc4",
+    "runner": "",
+    "source": "autosave",
+    "state": "active_edit",
+    "tags": [],
+    "updated_at": 1796861787517,
+    "used_connections": [],
+    "used_global_variables": [],
+    "used_subflows": [],
+    "used_tables": [],
+    "version_id": 1
+  },
+  "has_published_version": false,
+  "id": "95eca67a-bd38-4bfc-b05b-edd45a10f52b",
+  "name": "Testing workflow-dev-skill draft",
+  "workspace_id": "2f31d9a5-5a46-4906-bf5c-66ff6b1c9ded"
+}
