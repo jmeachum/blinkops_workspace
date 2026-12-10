@@ -7,6 +7,16 @@ inputs:
     index: 1
     required: false
     type: text
+  manager_override_email:
+    display_name: Override Manager Email (optional; sends the manager form here instead)
+    index: 3
+    required: false
+    type: text
+  user_override_email:
+    display_name: Override User Email (optional; sends the user form here instead)
+    index: 2
+    required: false
+    type: text
 steps: []
 workflow:
   - section: Steps
@@ -32,7 +42,7 @@ workflow:
         name: Pip Install
         inputs:
           cli_version: 3.13.9
-          code: git+https://github.com/jmeachum/blinkops_workspace.git@1590751842bac2230fe1ec1c91977c74c0153ed5#subdirectory=workspaces/joshua-meachum-gmail-com/playbooks/uar-weekly-dispatcher/draft/package
+          code: git+https://github.com/jmeachum/blinkops_workspace.git@8e27d6e58cfbf2ed3a0ef4855dcb8e537589c7de#subdirectory=workspaces/joshua-meachum-gmail-com/playbooks/uar-weekly-dispatcher/draft/package
           require_hashes: false
           working_directory: '{{get_file("uar_dispatcher").identifier}}'
       - action: core.pythonV2
@@ -190,12 +200,14 @@ workflow:
         inputs:
           items: '{{steps.S22.output.reviews}}'
         steps:
-          - action: automations.495c128b-86fc-4cb5-ad90-4408cd4bcd4b
-            id: S26
-            name: UAR Workflow
+          - action: automations.78f1875e-4639-48ba-a241-3897e067221c
+            id: S24
+            name: Start UAR Workflow - Updated (async)
             inputs:
-              aws_region: us-east-1
-              user_name: '{{steps.S23.item}}'
+              campaign_key: '{{steps.S23.item.campaign_key}}'
+              identity_key: '{{steps.S23.item.identity_key}}'
+              manager_override_email: '{{inputs.manager_override_email}}'
+              user_override_email: '{{inputs.user_override_email}}'
             configuration:
               run_async: true
               subflow_future_schedule_time: '{{ Now() }}'
