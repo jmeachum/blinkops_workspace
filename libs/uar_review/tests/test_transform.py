@@ -146,3 +146,11 @@ def test_util_helpers():
     assert iso(0) == "1970-01-01T00:00:00+00:00"
     assert plain("not json") == "not json" and plain("{bad") == "{bad"
     assert iso()  # now
+
+
+def test_rows_shapes():
+    from uar_review.util import rows
+    assert rows([{"a": 1}, "x"]) == [{"a": 1}]
+    assert rows({"records": [{"a": 1}, 2]}) == [{"a": 1}]
+    assert rows({"a": 1}) == [{"a": 1}]
+    assert rows({}) == [] and rows(None) == [] and rows("[]") == []

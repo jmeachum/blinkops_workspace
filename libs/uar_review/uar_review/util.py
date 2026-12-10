@@ -25,6 +25,17 @@ def plain(v: Any) -> Any:
     return {k: plain(v[k]) for k in v}
 
 
+def rows(output: Any) -> list[dict]:
+    """Records from a Tables step output: a list, or a dict holding one under results/records/data/items."""
+    v = plain(output)
+    if isinstance(v, dict):
+        for k in ("results", "records", "data", "items"):
+            if isinstance(v.get(k), list):
+                return [r for r in v[k] if isinstance(r, dict)]
+        return [v] if v else []
+    return [r for r in v if isinstance(r, dict)] if isinstance(v, list) else []
+
+
 def get(ns: Any, name: str, default: Any = None) -> Any:
     """ns[name] for a dict, a Blink context object or a Namespace; default when missing."""
     try:
