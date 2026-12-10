@@ -38,3 +38,7 @@ marketplace.visualstudio.com
 # Blinkops MCP
 docs.blinkops.com
 m3680.app.blinkops.com
+
+# Salesforce
+developer.salesforce.com
+api.salesforce.com

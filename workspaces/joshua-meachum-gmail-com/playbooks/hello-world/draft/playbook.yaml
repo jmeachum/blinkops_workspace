@@ -4,7 +4,7 @@ desc: This is Hello World
 inputs:
   Name:
     default: Jon
-    display_name: Name
+    display_name: Test
     index: 1
     placeholder: Name for greeting
     required: true
@@ -28,4 +28,3 @@ workflow:
           code: |-
             print("hello " + context.inputs.Name)
             print(context.steps.S2.output)
-            print("Test adding mock output")

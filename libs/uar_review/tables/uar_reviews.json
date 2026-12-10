@@ -1,0 +1,109 @@
+[
+  {
+    "name": "Review Key",
+    "type": "text",
+    "attributes": {
+      "is_unique": true
+    }
+  },
+  {
+    "name": "Campaign Key",
+    "type": "text",
+    "attributes": {}
+  },
+  {
+    "name": "Identity Key",
+    "type": "text",
+    "attributes": {}
+  },
+  {
+    "name": "Manager Key",
+    "type": "text",
+    "attributes": {}
+  },
+  {
+    "name": "Items Total",
+    "type": "number",
+    "attributes": {}
+  },
+  {
+    "name": "Items Flagged",
+    "type": "number",
+    "attributes": {}
+  },
+  {
+    "name": "Status",
+    "type": "single-select",
+    "attributes": {
+      "options": [
+        "Not Started",
+        "Awaiting User",
+        "User No Response",
+        "Awaiting Manager",
+        "Manager No Response",
+        "Complete"
+      ],
+      "options_order": "manual",
+      "default_value": "Not Started"
+    }
+  },
+  {
+    "name": "Items Open",
+    "type": "number",
+    "attributes": {}
+  },
+  {
+    "name": "Form Expires At",
+    "type": "date",
+    "attributes": {
+      "include_time": true
+    }
+  },
+  {
+    "name": "User Form Sent At",
+    "type": "date",
+    "attributes": {
+      "include_time": true
+    }
+  },
+  {
+    "name": "User Responded At",
+    "type": "date",
+    "attributes": {
+      "include_time": true
+    }
+  },
+  {
+    "name": "User Attempts",
+    "type": "number",
+    "attributes": {
+      "default_value": 0
+    }
+  },
+  {
+    "name": "Manager Form Sent At",
+    "type": "date",
+    "attributes": {
+      "include_time": true
+    }
+  },
+  {
+    "name": "Manager Responded At",
+    "type": "date",
+    "attributes": {
+      "include_time": true
+    }
+  },
+  {
+    "name": "Manager Attempts",
+    "type": "number",
+    "attributes": {
+      "default_value": 0
+    }
+  },
+  {
+    "name": "Last Execution Id",
+    "type": "text",
+    "attributes": {}
+  }
+]

@@ -1,0 +1,8 @@
+{"ignore": [
+  {"rule": "OP-UNUSED-INPUT", "reason": "read in Python via context.inputs in uar_dispatcher.campaign_key()"},
+  {"rule": "SC-LOOP-RUNNER", "step": "S5", "reason": "S4 already chunks the records into batches of up to 1,000; one upsert call per batch"},
+  {"rule": "SC-LOOP-RUNNER", "step": "S6", "reason": "S4 already chunks the records into batches of up to 1,000; one upsert call per batch"},
+  {"rule": "SC-LOOP-RUNNER", "step": "S7", "reason": "S4 already chunks the records into batches of up to 1,000; one upsert call per batch"},
+  {"rule": "SC-LOOP-RUNNER", "step": "S8", "reason": "S4 already chunks the records into batches of up to 1,000; one upsert call per batch"},
+  {"rule": "SC-LOOP-RUNNER", "step": "S9", "reason": "S4 already chunks the records into batches of up to 1,000; one upsert call per batch"}
+]}

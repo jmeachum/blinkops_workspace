@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "uar-dispatcher"
+version = "0.1.0"
+description = "Weekly UAR dispatcher: thin entry points over the uar_review lib."
+requires-python = ">=3.11"
+dependencies = [
+    "uar-review @ git+https://github.com/jmeachum/blinkops_workspace.git@d53a8a4b02ea5a7fb714a487c4a74909f1e29c44#subdirectory=libs/uar_review",
+]
+
+[tool.setuptools]
+packages = ["uar_dispatcher"]

@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "uar-user-review"
+version = "0.2.0"
+description = "Per-user User Access Review run: thin entry points over the uar_review lib."
+requires-python = ">=3.11"
+dependencies = [
+    "uar-review @ git+https://github.com/jmeachum/blinkops_workspace.git@35decbf6da3e170571b4903dcbf2e0c70e571d98#subdirectory=libs/uar_review",
+]
+
+[tool.setuptools]
+packages = ["uar_user_review"]
