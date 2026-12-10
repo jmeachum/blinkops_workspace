@@ -166,7 +166,7 @@ workflow:
                   code: |-
                     from uar_user_review import after_user
 
-                    after_user(context, context.steps.S6.output.items, context.steps.S13.output,
+                    after_user(context, context.steps.S6.output.items, context.steps.S9.output,
                                context.steps.S6.output.field_map)
                   working_directory: '{{get_file("uar_user_review").identifier}}'
               - action: tables.CreateOrUpdateRecords
@@ -347,7 +347,7 @@ workflow:
                               code: |-
                                 from uar_user_review import after_manager
 
-                                after_manager(context, context.variables.manager_items, context.steps.S33.output,
+                                after_manager(context, context.variables.manager_items, context.steps.S29.output,
                                               context.steps.S28.output.field_map, False, context.steps.S25.item)
                               working_directory: '{{get_file("uar_user_review").identifier}}'
                           - action: internal.ifCondition
