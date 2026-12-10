@@ -204,9 +204,10 @@ workflow:
             id: S24
             name: Start UAR Workflow - Updated (async)
             inputs:
-              campaign_key: '{{steps.S23.item.campaign_key}}'
-              identity_key: '{{steps.S23.item.identity_key}}'
+              aws_region: us-east-1
+              enable_auto_revocation: false
               manager_override_email: '{{inputs.manager_override_email}}'
+              user_name: '{{steps.S23.item}}'
               user_override_email: '{{inputs.user_override_email}}'
             configuration:
               run_async: true
