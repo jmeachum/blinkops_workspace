@@ -23,6 +23,14 @@ from .util import add_hours, iso, parse_time, plain
 OPEN = ("Pending", "No Response")
 CHOICES = ("Keep", "Revoke")
 _RISK_ORDER = {"HIGH": 0, "MEDIUM": 1, "LOW": 2}
+_KEEP_BY_DEFAULT = ("MEDIUM", "LOW")
+
+
+def default_decision(item: dict) -> str:
+    """The choice a form is prefilled with: Keep for MEDIUM or LOW risk, Revoke for anything higher (HIGH,
+    over-privileged, or no risk level). The reviewer can still change it."""
+    keep = not item.get("over_privileged") and str(item.get("risk_level") or "").upper() in _KEEP_BY_DEFAULT
+    return "Keep" if keep else "Revoke"
 
 
 def user_open(items: list[dict]) -> list[dict]:
@@ -78,11 +86,11 @@ def details_html(numbered: list[tuple[int, dict]], reason: bool = False) -> str:
 
 
 def _field(display_name: str, ftype: str, index: int, required: bool, options: list[str] | None = None,
-           placeholder: str = "") -> dict:
+           placeholder: str = "", default: str = "") -> dict:
     return {
         "required": required,
         "type": ftype,
-        "default": "",
+        "default": default,
         "placeholder": placeholder,
         "options": options or [],
         "display_name": display_name,
@@ -101,7 +109,7 @@ def user_form(items: list[dict], user_name: str = "", campaign_key: str = "") ->
     for n, it in enumerate(_sorted(user_open(items)), 1):
         key = f"p{n:03d}"
         form[key] = _field(item_label(it, n), "single-select", n, True, list(CHOICES),
-                           placeholder="Keep or Revoke")
+                           placeholder="Keep or Revoke", default=default_decision(it))
         field_map[key] = it["item_key"]
         numbered.append((n, it))
     flagged = sum(1 for it in user_open(items) if it.get("over_privileged"))
@@ -111,7 +119,8 @@ def user_form(items: list[dict], user_name: str = "", campaign_key: str = "") ->
         "count": len(field_map),
         "header": f"Access review {campaign_key}: {user_name}".strip(),
         "description": (f"Decide for each permission whether you still need it. {flagged} marked ⚠ are flagged "
-                        "as over-privileged: if you keep them, your manager reviews them."),
+                        "as over-privileged: if you keep them, your manager reviews them. Each answer is "
+                        "prefilled (Revoke for HIGH risk, Keep for MEDIUM or LOW): check and change them."),
         "table_html": details_html(numbered),
     }
 
@@ -122,7 +131,7 @@ def manager_form(items: list[dict], user_name: str = "", campaign_key: str = "")
     for n, it in enumerate(_sorted(manager_open(items)), 1):
         key = f"m{n:03d}"
         form[key] = _field(item_label(it, n), "single-select", 2 * n - 1, True, list(CHOICES),
-                           placeholder="Keep or Revoke")
+                           placeholder="Keep or Revoke", default=default_decision(it))
         form[f"{key}_justification"] = _field(f"#{n} justification (required to keep)", "text", 2 * n, False,
                                               placeholder=it.get("over_privileged_reason") or "Why is this needed?")
         field_map[key] = it["item_key"]
@@ -133,7 +142,8 @@ def manager_form(items: list[dict], user_name: str = "", campaign_key: str = "")
         "count": len(field_map),
         "header": f"Manager access review {campaign_key}: {user_name}".strip(),
         "description": ("These permissions are flagged as over-privileged and the user asked to keep them. "
-                        "Keep or revoke each one; a justification is required to keep it."),
+                        "Keep or revoke each one; a justification is required to keep it. Each answer is "
+                        "prefilled with Revoke."),
         "table_html": details_html(numbered, reason=True),
     }
 

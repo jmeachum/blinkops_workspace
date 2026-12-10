@@ -36,6 +36,29 @@ def test_user_form_lists_every_open_item_flagged_first(items):
     assert "8 marked" in f["description"] and f["header"] == "Access review 2026-Q4: Emma Wilson"
 
 
+def test_default_decision_by_risk():
+    assert review.default_decision({"risk_level": "HIGH"}) == "Revoke"
+    assert review.default_decision({"risk_level": "MEDIUM"}) == "Keep"
+    assert review.default_decision({"risk_level": "low"}) == "Keep"
+    assert review.default_decision({}) == "Revoke"  # unknown risk: the safer choice
+    assert review.default_decision({"risk_level": "MEDIUM", "over_privileged": True}) == "Revoke"
+
+
+def test_forms_are_prefilled_by_risk(items):
+    f = review.user_form(items, "Emma Wilson", "2026-Q4")
+    by_key = {i["item_key"]: i for i in items}
+    for key, field in f["form"].items():
+        it = by_key[f["field_map"][key]]
+        assert field["default"] == ("Revoke" if it["risk_level"] == "HIGH" else "Keep")
+        assert field["default"] in field["options"]
+    assert sum(v["default"] == "Revoke" for v in f["form"].values()) == 8
+    assert "prefilled" in f["description"]
+    kept = review.apply_user_review(items, answer_all(f, "Keep"), f["field_map"], RK, NOW)["items"]
+    m = review.manager_form(kept)
+    assert {v["default"] for k, v in m["form"].items() if not k.endswith("_justification")} == {"Revoke"}
+    assert {v["default"] for k, v in m["form"].items() if k.endswith("_justification")} == {""}
+
+
 def test_details_table_numbers_match_form_labels(items):
     f = review.user_form(items, "Emma Wilson", "2026-Q4")
     html = f["table_html"]
