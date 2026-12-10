@@ -109,8 +109,12 @@ so do not ask a second time.
 5. Python: keep Run Python steps thin and put logic in `draft/package/` with tests in `draft/package/tests/`. Run
    `uv run pytest` and `uv run ruff check .`. Pin Pip Install lines to a tag or SHA, never a branch. `draft/package` is the
    right subdirectory while developing; `status` must show no errors.
-6. Mock outputs: `mock pull`, edit `draft/mock_outputs.json`, `mock push --dry-run` first.
-7. Offer `blink-playbook-review` on the finished draft.
+6. Python from this repo: use three steps. `core.create_working_directory` (`working_directory: <name>`, plain name), then
+   `core.pip` (`code`: the pinned `git+https://...@<full-sha>#subdirectory=...` line) and `core.pythonV2`. The last two
+   must use `working_directory: '{{get_file("<name>").identifier}}'`; the plain name fails with "not a valid identifier".
+   The SHA must be pushed to GitHub before the run. Verified 2026-12-10 (execution Completed, 3 of 3 steps).
+7. Mock outputs: `mock pull`, edit `draft/mock_outputs.json`, `mock push --dry-run` first.
+8. Offer `blink-playbook-review` on the finished draft.
 
 ## Hard rules
 

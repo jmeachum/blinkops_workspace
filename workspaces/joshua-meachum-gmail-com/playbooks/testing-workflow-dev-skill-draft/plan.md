@@ -1,5 +1,5 @@
 # Testing workflow-dev-skill
-Status: built (draft v2 saved; run test pending)
+Status: built (draft v2; verified by a run, 3 of 3 steps completed)
 Workspace: joshua-meachum-gmail-com   Branch: draft only
 
 ## Context
