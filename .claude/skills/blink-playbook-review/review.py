@@ -8,7 +8,7 @@
 
 TARGET: a playbook folder slug (hello-world), Blink name ("Hello World"), playbook id, or a path.
 `--diff` reviews the draft and marks each finding NEW when the published version does not have it, and lists FIXED ones.
-Intentional findings go in <playbook>/review.json: {"ignore": [{"rule": "...", "step": "S7", "reason": "..."}]}.
+Intentional findings go in <playbook>/review/review.json: {"ignore": [{"rule": "...", "step": "S7", "reason": "..."}]}.
 
 `check` reads <branch>/playbook.yaml and <branch>/full_playbook.json (playbook settings) of the synced playbooks.
 `observe` reads this tenant's execution step results (read-only GETs) and saves per-step effective timeouts,
@@ -535,7 +535,14 @@ def check_observed(steps: list[Step], pid: str, observed: dict, limits: dict, ad
 # ---------------------------------------------------------------- targets
 
 BRANCHES = ("draft", "public")
-SUPPRESS_FILE = "review.json"  # hand-written, <playbook>/review.json; pull never touches it
+SUPPRESS_FILE = "review.json"  # hand-written; pull never touches it
+REVIEW_DIR = "review"  # <playbook>/review/: review.json (hand-written), review-<branch>.md (`check --write`)
+
+
+def suppress_path(root: Path) -> Path:
+    """<playbook>/review/review.json; the older <playbook>/review.json is still read if the new one is absent."""
+    new = root / REVIEW_DIR / SUPPRESS_FILE
+    return new if new.exists() or not (root / SUPPRESS_FILE).exists() else root / SUPPRESS_FILE
 
 
 def local_playbooks() -> list[tuple[Path, dict]]:
@@ -601,7 +608,7 @@ def rel(p: Path) -> str:
 
 
 def load_suppressions(root: Path) -> list[dict]:
-    f = root / SUPPRESS_FILE
+    f = suppress_path(root)
     if not f.exists():
         return []
     try:
@@ -632,9 +639,14 @@ def review_dir(d: Path, limits: dict, observed: dict | None) -> dict:
         settings = {**settings, "id": pid}
     findings = check_playbook(pb, settings, limits, observed)
     rules = load_suppressions(root)
-    kept, hidden = [], []
+    kept, hidden, why = [], [], []
     for f in findings:
-        (hidden if any(suppressed_by(f, e, d.name) for e in rules) else kept).append(f)
+        hit = next((e for e in rules if suppressed_by(f, e, d.name)), None)
+        if hit:
+            hidden.append(f)
+            why.append(hit["reason"])
+        else:
+            kept.append(f)
     stale = [e for e in rules if e.get("branch") in (None, d.name)
              and not any(suppressed_by(f, e, d.name) for f in findings)]
     rec = ((observed or {}).get("playbooks") or {}).get(pid)
@@ -642,7 +654,8 @@ def review_dir(d: Path, limits: dict, observed: dict | None) -> dict:
             "automation_type": pb.get("automation_type", ""), "steps": len(all_steps(pb)),
             "observed": {"at": rec.get("observed_at") or (observed or {}).get("generated_at"),
                          "executions": rec.get("executions")} if rec else None,
-            "findings": kept, "suppressed": hidden, "stale_suppressions": stale}
+            "findings": kept, "suppressed": hidden, "suppressed_why": why, "stale_suppressions": stale,
+            "version": settings.get("version_id"), "root": root}
 
 
 def finding_key(f: Finding) -> tuple:
@@ -787,6 +800,63 @@ def observe(args) -> int:
     return 0
 
 
+# ---------------------------------------------------------------- markdown report
+
+
+def render_markdown(r: dict) -> str:
+    """One branch's review as markdown: errors first, then by category. Deterministic, so git diffs show real change."""
+    flags = r.get("new")
+    rows = [(f, flags[i] if flags else None) for i, f in enumerate(r["findings"])]
+    rows.sort(key=lambda x: (-SEVERITIES.index(x[0].severity), x[0].category, x[0].rule, x[0].step))
+    count = Counter(f.severity for f in r["findings"])
+    out = [f"# Review: {r['name']} ({r['branch']})", "",
+           f"- Playbook: `{r['slug']}`, id `{r['id']}`, {r['automation_type']}, {r['steps']} steps",
+           f"- Branch reviewed: `{r['branch']}`" + (f", Blink version {r['version']}" if r.get("version") else ""),
+           ("- Recorded runs: " + f"{r['observed']['executions'] or '?'} executions, observed {r['observed']['at']}")
+           if r["observed"] else "- Recorded runs: none (timeout and failure findings are static analysis only)"]
+    if "new" in r:
+        out.append(f"- Compared with: {r['baseline'] or 'nothing (never published); every finding is NEW'}")
+    out += ["", f"**{count['error']} error(s), {count['warn']} warning(s), {count['info']} info**"
+            + (f", {len(r['suppressed'])} suppressed" if r["suppressed"] else ""), ""]
+    if not rows:
+        out += ["No findings.", ""]
+    for sev in reversed(SEVERITIES):
+        group = [(f, n) for f, n in rows if f.severity == sev]
+        if not group:
+            continue
+        out += [f"## {sev.capitalize()}", "", "| Step | Rule | Category | Finding | Fix |", "|---|---|---|---|---|"]
+        for f, n in group:
+            cell = lambda s: str(s).replace("|", "\\|").replace("\n", " ")  # noqa: E731
+            out.append(f"| {cell(f.step)} | {'**NEW** ' if n else ''}`{f.rule}` | {f.category} | "
+                       f"{cell(f.message)} | {cell(f.fix)} |")
+        out.append("")
+    if r.get("fixed"):
+        out += ["## Fixed since the published version", ""]
+        out += [f"- `{f.rule}` [{f.step}] {f.message}" for f in r["fixed"]] + [""]
+    if r["suppressed"]:
+        out += [f"## Suppressed by `{REVIEW_DIR}/{SUPPRESS_FILE}`", ""]
+        out += [f"- `{f.rule}` [{f.step.split(' ')[0]}]: {why}" for f, why in zip(r["suppressed"], r["suppressed_why"],
+                                                                                   strict=True)] + [""]
+    if r["stale_suppressions"]:
+        out += ["## Stale suppressions (match nothing, delete them)", ""]
+        out += [f"- `{e['rule']}`" + (f" [{e['step']}]" if e.get("step") else "") + f": {e['reason']}"
+                for e in r["stale_suppressions"]] + [""]
+    out += ["---", f"Generated by `blink-playbook-review check --write`. Do not edit; intentional findings go in "
+            f"`{REVIEW_DIR}/{SUPPRESS_FILE}`.", ""]
+    return "\n".join(out)
+
+
+def write_reports(reports: list[dict]) -> list[Path]:
+    written = []
+    for r in reports:
+        d = r["root"] / REVIEW_DIR
+        d.mkdir(exist_ok=True)
+        f = d / f"review-{r['branch']}.md"
+        f.write_text(render_markdown(r), encoding="utf-8")
+        written.append(f)
+    return written
+
+
 # ---------------------------------------------------------------- output
 
 
@@ -825,7 +895,8 @@ def print_text(reports: list[dict], min_sev: str) -> None:
 
 
 def to_json(r: dict) -> dict:
-    out = {**r, "findings": [asdict(f) for f in r["findings"]], "suppressed": [asdict(f) for f in r["suppressed"]]}
+    out = {**{k: v for k, v in r.items() if k != "root"},
+           "findings": [asdict(f) for f in r["findings"]], "suppressed": [asdict(f) for f in r["suppressed"]]}
     if "new" in r:
         out["findings"] = [{**f, "new": n} for f, n in zip(out["findings"], r["new"], strict=True)]
         out["fixed"] = [asdict(f) for f in r["fixed"]]
@@ -841,6 +912,8 @@ def main(argv: list[str] | None = None) -> int:
                    "or playbook.yaml (default: all)")
     c.add_argument("--branch", choices=["draft", "public", "both"], default="both")
     c.add_argument("--diff", action="store_true", help="review draft and mark findings NEW vs the public version")
+    c.add_argument("--write", action="store_true", help=f"write <playbook>/{REVIEW_DIR}/review-draft.md and "
+                   "review-public.md (all severities; draft marked NEW vs public); implies the draft+public review")
     c.add_argument("--min-severity", choices=SEVERITIES, default="info")
     c.add_argument("--json", action="store_true")
     c.add_argument("--limits", default=str(LIMITS_FILE))
@@ -870,6 +943,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {a.observed} not found", file=sys.stderr)
         return 2
     try:
+        if a.write:
+            a.diff = True
         if a.diff:
             roots = list(dict.fromkeys(playbook_root(d) for d in branch_dirs(a.targets, "both")))
             reports = []
@@ -877,13 +952,18 @@ def main(argv: list[str] | None = None) -> int:
                 if not (root / "draft" / "playbook.yaml").exists():
                     continue
                 pub = root / "public" / "playbook.yaml"
-                reports.append(diff_reports(review_dir(root / "draft", limits, observed),
-                                            review_dir(root / "public", limits, observed) if pub.exists() else None))
+                public = review_dir(root / "public", limits, observed) if pub.exists() else None
+                reports.append(diff_reports(review_dir(root / "draft", limits, observed), public))
+                if a.write and public:
+                    reports.append(public)
         else:
             reports = [review_dir(d, limits, observed) for d in branch_dirs(a.targets, a.branch)]
     except SystemExit as e:
         print(e, file=sys.stderr)
         return 2
+    if a.write:
+        for f in write_reports(reports):
+            print(f"wrote {rel(f)}", file=sys.stderr)
     if a.json:
         print(json.dumps({"observed": observed.get("generated_at") if observed else None,
                           "reports": [to_json(r) for r in reports]}, indent=2))

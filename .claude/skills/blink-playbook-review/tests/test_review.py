@@ -425,3 +425,30 @@ def test_retry_429_is_not_flagged_as_4xx():
     assert "EH-RETRY-4XX" not in codes("[429-429]")
     assert "EH-RETRY-4XX" in codes("[404, 500-599]")
     assert "EH-RETRY-4XX" in codes("[400-499]")
+
+
+def test_write_markdown_reports_and_review_dir_json(fake_ws, capsys):
+    (fake_ws / "review").mkdir()
+    (fake_ws / "review" / "review.json").write_text(json.dumps({"ignore": [
+        {"rule": "EH-TEMPLATE-SHELL", "reason": "trusted input | enum"}]}))
+    rv.main(["check", "my-pb", "--no-observed", "--write"])
+    capsys.readouterr()
+    draft = (fake_ws / "review" / "review-draft.md").read_text()
+    public = (fake_ws / "review" / "review-public.md").read_text()
+    assert draft.startswith("# Review:") and "(draft)" in draft and "(public)" in public
+    assert "**NEW** `EH-REF-INPUT`" in draft and "NEW" not in public.split("---")[0]
+    assert "trusted input | enum" in draft and "## Suppressed by `review/review.json`" in draft
+    assert rv.render_markdown(rv.review_dir(fake_ws / "draft", rv.load_limits(), None)).count("\n") > 5
+    # deterministic: a second run rewrites identical files
+    rv.main(["check", "my-pb", "--no-observed", "--write"])
+    assert (fake_ws / "review" / "review-draft.md").read_text() == draft
+
+
+def test_write_without_public_writes_only_draft(fake_ws):
+    for f in (fake_ws / "public").iterdir():
+        f.unlink()
+    (fake_ws / "public").rmdir()
+    rv.main(["check", "my-pb", "--no-observed", "--write"])
+    assert (fake_ws / "review" / "review-draft.md").exists()
+    assert not (fake_ws / "review" / "review-public.md").exists()
+    assert "never published" in (fake_ws / "review" / "review-draft.md").read_text()
