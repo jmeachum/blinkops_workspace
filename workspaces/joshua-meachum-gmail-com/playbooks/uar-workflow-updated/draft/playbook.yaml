@@ -1,35 +1,25 @@
 name: UAR Workflow - Updated
 automation_type: on_demand
-desc: User Access Review workflow
+desc: Per-user quarterly User Access Review. The user keeps or revokes each permission in a web form; the manager reviews only over-privileged permissions the user kept, with a justification to keep. Started weekly by UAR Weekly Dispatcher; an unanswered form is recorded as No Response and sent again next week.
 inputs:
-  aws_region:
-    default: us-east-1
-    display_name: AWS Region
+  campaign_key:
+    display_name: Campaign Key (e.g. 2026-Q4)
     index: 1
     required: true
     type: text
   enable_auto_revocation:
     display_name: Enable Automatic Permission Revocation
-    index: 5
-    required: false
-    type: checkbox
-  escalation_email:
-    display_name: Escalation Contact Email (for conflicts)
-    index: 6
-    required: false
-    type: text
-  manager_override_email:
-    display_name: Override Manager Email (optional)
     index: 4
     required: false
-    type: text
-  user_name:
-    display_name: IAM User Name
+    type: checkbox
+  identity_key:
+    display_name: User Email (identity key)
     index: 2
     required: true
     type: text
-  user_override_email:
-    display_name: Override User Email (optional)
+  review_window_hours:
+    default: "160"
+    display_name: Hours to Answer a Form
     index: 3
     required: false
     type: text
@@ -37,619 +27,32 @@ steps: []
 workflow:
   - section: Steps
     steps:
-      - action: aws.IAM_GetUser
+      - action: core.create_working_directory
         id: S1
-        name: Get IAM User Details
-        mock_output_enabled: true
-        selected_mock_output_state: completed
+        name: Create Working Directory
         inputs:
-          UserName: '{{inputs.user_name}}'
-          awsRegion: '{{inputs.aws_region}}'
-          disableJSONAutoConvert: false
-      - action: aws.GetUserEffectivePermissions
+          working_directory: uar_user_review
+      - action: core.pip
         id: S2
-        name: Get User Effective Permissions
-        mock_output_enabled: true
-        selected_mock_output_state: completed
+        name: Pip Install
         inputs:
-          awsRegion: '{{inputs.aws_region}}'
-          disableJSONAutoConvert: false
-          userName: '{{inputs.user_name}}'
-      - action: aws-sso.GetUser
-        id: S3
-        name: Get IAM Identity Center User
-        mock_output_enabled: true
-        selected_mock_output_state: completed
-        inputs:
-          user_id:
-            value: '{{steps.S1.output.GetUserResponse.GetUserResult.User.UserId}}'
-            display_name: '{{steps.S1.output.GetUserResponse.GetUserResult.User.UserId}}'
-      - action: internal.SetVariables
-        id: S4
-        name: Initialize Variables
-        inputs:
-          Variables:
-            - Name: user_email
-              Type: String
-              Value: '{{inputs.user_override_email != "" ? inputs.user_override_email : steps.S3.output.emails[0].value}}'
-            - Name: manager_email
-              Type: String
-              Value: '{{inputs.manager_override_email != "" ? inputs.manager_override_email : steps.S1.output.GetUserResponse.GetUserResult.User.manager.email}}'
-            - Name: user_name_display
-              Type: String
-              Value: '{{steps.S1.output.GetUserResponse.GetUserResult.User.displayName}}'
-            - Name: review_timestamp
-              Type: String
-              Value: '{{now()}}'
-            - Name: user_decisions
-              Type: List
-              Value: ""
-            - Name: manager_decisions
-              Type: List
-              Value: ""
-            - Name: conflicts
-              Type: List
-              Value: ""
-            - Name: revoked_permissions
-              Type: List
-              Value: ""
-            - Name: audit_log
-              Type: List
-              Value: ""
+          cli_version: 3.13.9
+          code: git+https://github.com/jmeachum/blinkops_workspace.git@1590751842bac2230fe1ec1c91977c74c0153ed5#subdirectory=workspaces/joshua-meachum-gmail-com/playbooks/uar-workflow-updated/draft/package
+          require_hashes: false
+          working_directory: '{{get_file("uar_user_review").identifier}}'
       - action: core.pythonV2
-        id: S5
-        name: Parse and Categorize Permissions
+        id: S3
+        name: Build Queries
         inputs:
           cli_version: 3.13.9
           code: |-
-            import json
-            from datetime import datetime
+            from uar_user_review import queries
 
-            iam_perms = context.steps.S2.output or {}
-            sso_user = context.steps.S3.output or {}
-
-            review_items = []
-            risk_keywords = ['admin', 'root', '*', 'iam:*', 'ec2:*', 's3:*', 'lambda:*', 'sts:assumerole']
-
-            # Process IAM attached user policies
-            for policy in iam_perms.get('attachedUserPolicies', []) or []:
-                policy_name = policy.get('policyName', 'Unknown')
-                policy_arn = policy.get('arn', '')
-                over_privileged = policy.get('overPrivileged', False)
-                risk_level = 'HIGH' if over_privileged or any(kw in policy_name.lower() for kw in risk_keywords) else 'MEDIUM'
-                review_items.append({
-                    'id': policy_arn if policy_arn else f"iam_attached_{len(review_items)}",
-                    'type': 'IAM Attached Policy',
-                    'name': policy_name,
-                    'source': 'Direct User Attachment',
-                    'risk_level': risk_level,
-                    'user_decision': None,
-                    'manager_decision': None,
-                    'timestamp': datetime.now().isoformat()
-                })
-
-            # Process IAM inline policies
-            for policy in iam_perms.get('inlinePolicies', []) or []:
-                policy_name = policy.get('policyName', 'Unknown')
-                over_privileged = policy.get('overPrivileged', False)
-                risk_level = 'HIGH' if over_privileged or any(kw in policy_name.lower() for kw in risk_keywords) else 'MEDIUM'
-                review_items.append({
-                    'id': f"inline_policy_{policy_name}",
-                    'type': 'IAM Inline Policy',
-                    'name': policy_name,
-                    'source': 'Inline Policy',
-                    'risk_level': risk_level,
-                    'user_decision': None,
-                    'manager_decision': None,
-                    'timestamp': datetime.now().isoformat()
-                })
-
-            # Process IAM group policies
-            for group in iam_perms.get('groups', []) or []:
-                group_name = group.get('groupName', 'Unknown')
-                group_arn = group.get('arn', '')
-                for policy in group.get('attachedPolicies', []) or []:
-                    policy_name = policy.get('policyName', 'Unknown')
-                    policy_arn = policy.get('arn', '')
-                    over_privileged = policy.get('overPrivileged', False)
-                    risk_level = 'HIGH' if over_privileged or any(kw in policy_name.lower() for kw in risk_keywords) else 'MEDIUM'
-                    review_items.append({
-                        'id': policy_arn if policy_arn else f"group_policy_{group_name}_{policy_name}",
-                        'type': 'IAM Group Policy',
-                        'name': policy_name,
-                        'source': f'Group: {group_name}',
-                        'risk_level': risk_level,
-                        'user_decision': None,
-                        'manager_decision': None,
-                        'timestamp': datetime.now().isoformat()
-                    })
-
-            # Process AWS SSO permission sets
-            for account in sso_user.get('accounts', []) or []:
-                account_name = account.get('accountName', 'Unknown')
-                for perm_set in account.get('permissionSets', []) or []:
-                    perm_name = perm_set.get('name', 'Unknown')
-                    perm_arn = perm_set.get('arn', '')
-                    over_privileged = perm_set.get('overPrivileged', False)
-                    risk_level = 'HIGH' if over_privileged or any(kw in perm_name.lower() for kw in risk_keywords) else 'MEDIUM'
-                    review_items.append({
-                        'id': perm_arn if perm_arn else f"sso_permset_{account_name}_{perm_name}",
-                        'type': 'AWS SSO Permission Set',
-                        'name': perm_name,
-                        'source': f'Account: {account_name}',
-                        'risk_level': risk_level,
-                        'user_decision': None,
-                        'manager_decision': None,
-                        'timestamp': datetime.now().isoformat()
-                    })
-
-            print(json.dumps(review_items))
-      - action: internal.SetVariables
-        id: S6
-        name: Store Parsed Permissions
-        inputs:
-          Variables:
-            - Name: all_permissions
-              Type: List
-              Value: '{{steps.S5.output}}'
-      - action: system.AskQuestionViaEmailV2
-        id: S7
-        name: Send Consolidated User Review Email
-        mock_output_enabled: true
-        selected_mock_output_state: completed
-        inputs:
-          Answers: Approve All,Review Individual
-          Question: '<p class="BlinksTheme__paragraph"><b><strong class="BlinksTheme__textBold" >Access Review Required</strong></b></p><p class="BlinksTheme__paragraph"><span >Dear </span><span>{{variables.user_name_display}}</span><span >,</span></p><p class="BlinksTheme__paragraph"><span >Please review your current access permissions below. For each permission, indicate whether you still need it.</span></p><p class="BlinksTheme__paragraph"><b><strong class="BlinksTheme__textBold" >Your Permissions:</strong></b></p><p class="BlinksTheme__paragraph"><span>{{variables.all_permissions}}</span></p><p class="BlinksTheme__paragraph"><b><strong class="BlinksTheme__textBold" >Instructions:</strong></b></p><ul class="BlinksTheme__ul"><li value="1" class="BlinksTheme__listItem"><span >HIGH RISK permissions are flagged for priority review</span></li><li value="2" class="BlinksTheme__listItem"><span >Select "Approve All" to keep all permissions, or "Review Individual" to specify each one</span></li><li value="3" class="BlinksTheme__listItem"><span >This review is required for compliance. No response will default to "No Response" status</span></li></ul><p class="BlinksTheme__paragraph"><span >Review Period: </span><span>{{variables.review_timestamp}}</span></p>'
-          Subject: User Access Review - {{variables.user_name_display}} - {{date_format("2006-01-02", now())}}
-          To: '{{variables.user_email}}'
-          default_timeout_response: No Response
-          timeout: 2880
-      - action: internal.ifCondition
-        id: S8
-        name: Check if Individual Review Needed
-        inputs:
-          condition:
-            sentence:
-              - lvalue: '{{steps.S7.output}}'
-                op: Equals
-                rvalue: Review Individual
-        steps:
-          - action: internal.ifTrueBranch
-            id: S9
-            steps:
-              - action: internal.for
-                id: S10
-                name: Loop Through Permissions for Individual Review
-                inputs:
-                  items: '{{variables.all_permissions}}'
-                steps:
-                  - action: system.AskQuestionViaEmailV2
-                    id: S11
-                    name: Ask Individual Permission Decision
-                    inputs:
-                      Answers: Keep,Revoke
-                      Question: |
-                        <p><strong>Permission Review</strong></p>
-                        <p>Do you still need this access?</p>
-                        <p><strong>Permission:</strong> {{steps.S10.item.name}}</p>
-                        <p><strong>Type:</strong> {{steps.S10.item.type}}</p>
-                        <p><strong>Source:</strong> {{steps.S10.item.source}}</p>
-                        <p><strong>Risk Level:</strong> {{steps.S10.item.risk_level}}</p>
-                      Subject: Access Review - {{steps.S10.item.name}}
-                      To: '{{variables.user_email}}'
-                      default_timeout_response: No Response
-                      timeout: 1440
-                  - action: core.pythonV2
-                    id: S12
-                    name: Record User Decision
-                    inputs:
-                      cli_version: 3.13.9
-                      code: |
-                        import json
-                        perm = context.steps.S10.item
-                        decision = context.steps.S11.output
-                        perm['user_decision'] = decision
-                        perm['user_decision_timestamp'] = context.metadata.start_time
-                        print(json.dumps(perm))
-                  - action: internal.append_list
-                    id: S13
-                    name: Append User Decision
-                    inputs:
-                      item: '{{steps.S12.output}}'
-                      name: user_decisions
-          - action: internal.ifFalseBranch
-            id: S14
-            steps:
-              - action: core.pythonV2
-                id: S15
-                name: Mark All as Approved by User
-                inputs:
-                  cli_version: 3.13.9
-                  code: |
-                    import json
-                    perms = context.variables.all_permissions
-                    for perm in perms:
-                        perm['user_decision'] = 'Keep'
-                        perm['user_decision_timestamp'] = context.metadata.start_time
-                    print(json.dumps(perms))
-              - action: internal.SetVariables
-                id: S16
-                name: Set All Decisions
-                inputs:
-                  Variables:
-                    - Name: user_decisions
-                      Type: List
-                      Value: '{{steps.S15.output}}'
-      - action: system.AskQuestionViaEmailV2
-        id: S17
-        name: Send Consolidated Manager Review Email
-        inputs:
-          Answers: Approve All,Review Individual
-          Question: |
-            <p><strong>Manager Access Review Required</strong></p>
-            <p>Please review and approve the access permissions for {{variables.user_name_display}}.</p>
-            <p><strong>User Decisions Summary:</strong></p>
-            <p>{{prettify_json(variables.user_decisions)}}</p>
-            <p><strong>Instructions:</strong></p>
-            <ul>
-              <li>Select "Approve All" to confirm all user decisions</li>
-              <li>Select "Review Individual" to override specific decisions</li>
-              <li>HIGH RISK permissions require special attention</li>
-            </ul>
-            <p>Review Deadline: {{add(now(), "48h")}}</p>
-          Subject: Manager Access Review Approval - {{variables.user_name_display}}
-          To: '{{variables.manager_email}}'
-          default_timeout_response: Keep
-          timeout: 2880
-      - action: internal.ifCondition
-        id: S18
-        name: Check if Manager Individual Review Needed
-        inputs:
-          condition:
-            sentence:
-              - lvalue: '{{steps.S17.output}}'
-                op: Equals
-                rvalue: Review Individual
-        steps:
-          - action: internal.ifTrueBranch
-            id: S19
-            steps:
-              - action: internal.for
-                id: S20
-                name: Loop Through Permissions for Manager Review
-                inputs:
-                  items: '{{variables.user_decisions}}'
-                steps:
-                  - action: system.AskQuestionViaEmailV2
-                    id: S21
-                    name: Ask Manager Permission Decision
-                    inputs:
-                      Answers: Approve,Override
-                      Question: |
-                        <p><strong>Manager Permission Review</strong></p>
-                        <p><strong>Permission:</strong> {{steps.S20.item.name}}</p>
-                        <p><strong>Type:</strong> {{steps.S20.item.type}}</p>
-                        <p><strong>User Decision:</strong> {{steps.S20.item.user_decision}}</p>
-                        <p><strong>Risk Level:</strong> {{steps.S20.item.risk_level}}</p>
-                        <p>Do you approve this decision?</p>
-                      Subject: Manager Review - {{steps.S20.item.name}}
-                      To: '{{variables.manager_email}}'
-                      default_timeout_response: Approve
-                      timeout: 1440
-                  - action: core.pythonV2
-                    id: S22
-                    name: Record Manager Decision
-                    inputs:
-                      cli_version: 3.13.9
-                      code: |
-                        import json
-                        perm = context.steps.S20.item
-                        decision = context.steps.S21.output
-                        if decision == 'Override':
-                            perm['manager_decision'] = 'Revoke'
-                        else:
-                            perm['manager_decision'] = perm['user_decision']
-                        perm['manager_decision_timestamp'] = context.metadata.start_time
-                        print(json.dumps(perm))
-                  - action: internal.append_list
-                    id: S23
-                    name: Append Manager Decision
-                    inputs:
-                      item: '{{steps.S22.output}}'
-                      name: manager_decisions
-          - action: internal.ifFalseBranch
-            id: S24
-            steps:
-              - action: core.pythonV2
-                id: S25
-                name: Mark All as Approved by Manager
-                inputs:
-                  cli_version: 3.13.9
-                  code: |
-                    import json
-                    perms = context.variables.user_decisions
-                    for perm in perms:
-                        perm['manager_decision'] = perm['user_decision']
-                        perm['manager_decision_timestamp'] = context.metadata.start_time
-                    print(json.dumps(perms))
-              - action: internal.SetVariables
-                id: S26
-                name: Set All Manager Decisions
-                inputs:
-                  Variables:
-                    - Name: manager_decisions
-                      Type: List
-                      Value: '{{steps.S25.output}}'
-      - action: core.pythonV2
-        id: S27
-        name: Detect Conflicts and Generate Audit Log
-        inputs:
-          cli_version: 3.13.9
-          code: "import json\ndecisions = context.variables.manager_decisions or []\nconflicts = []\naudit_entries = []\n\nfor perm in decisions:\n    user_dec = perm.get('user_decision')\n    mgr_dec = perm.get('manager_decision')\n    \n    # Detect conflicts\n    if user_dec == 'Keep' and mgr_dec == 'Revoke':\n        conflicts.append({\n            'permission_id': perm.get('id'),\n            'permission_name': perm.get('name'),\n            'user_decision': user_dec,\n            'manager_decision': mgr_dec,\n            'risk_level': perm.get('risk_level'),\n            'requires_escalation': True\n        })\n    \n    # Create audit entry\n    audit_entries.append({\n        'permission_id': perm.get('id'),\n        'permission_name': perm.get('name'),\n        'type': perm.get('type'),\n        'user_decision': user_dec,\n        'manager_decision': mgr_dec,\n        'final_decision': mgr_dec,\n        'timestamp': context.metadata.start_time,\n        'execution_id': context.metadata.execution_id\n    })\n\nresult = {\n    'conflicts': conflicts,\n    'audit_log': audit_entries\n}\nprint(json.dumps(result))\n"
-      - action: internal.print
-        id: S44
-        name: Print
-        inputs:
-          text: '{{steps.S27.output}}'
-      - action: internal.SetVariables
-        id: S28
-        name: Store Conflicts and Audit Log
-        inputs:
-          Variables:
-            - Name: conflicts
-              Type: List
-              Value: '{{steps.S27.output.conflicts == null || empty(steps.S27.output.conflicts) ? [] : steps.S27.output.conflicts}}'
-            - Name: audit_log
-              Type: List
-              Value: '{{steps.S27.output.audit_log == null || empty(steps.S27.output.audit_log) ? [] : steps.S27.output.audit_log}}'
-      - id: S46
-        text: When an empty list is assigned and then variable is referenced a "null" value is added into the list.
-      - action: internal.print
-        id: S45
-        name: Print
-        inputs:
-          text: '{{variables.conflicts}}'
-      - action: internal.ifCondition
-        id: S29
-        name: Check if Conflicts Exist
-        inputs:
-          condition:
-            sentence:
-              - lvalue: '{{len(steps.S27.output.conflicts)}}'
-                op: Greater than
-                rvalue: "0"
-        steps:
-          - action: internal.ifTrueBranch
-            id: S30
-            steps:
-              - action: system.AskQuestionViaEmailV2
-                id: S31
-                name: Escalate Conflicts to Escalation Contact
-                inputs:
-                  Answers: Revoke,Keep
-                  Question: |
-                    <p><strong>Access Review Conflict Escalation</strong></p>
-                    <p>The following conflicts require escalation:</p>
-                    <p>{{prettify_json(variables.conflicts)}}</p>
-                    <p><strong>Conflict Details:</strong></p>
-                    <ul>
-                      <li>User wants to KEEP access</li>
-                      <li>Manager recommends REVOKE</li>
-                      <li>Please review and provide final decision</li>
-                    </ul>
-                  Subject: ESCALATION REQUIRED - Access Review Conflicts for {{variables.user_name_display}}
-                  To: '{{inputs.escalation_email}}'
-                  default_timeout_response: Keep
-                  timeout: 1440
-              - action: core.pythonV2
-                id: S32
-                name: Update Decisions with Escalation Result
-                inputs:
-                  cli_version: 3.13.9
-                  code: |
-                    import json
-                    decisions = context.variables.manager_decisions or []
-                    escalation_decision = context.steps.S31.output
-                    conflicts = context.variables.conflicts or []
-
-                    conflict_ids = [c['permission_id'] for c in conflicts]
-
-                    for perm in decisions:
-                        if perm.get('id') in conflict_ids:
-                            perm['final_decision'] = escalation_decision
-                            perm['escalation_decision'] = escalation_decision
-                            perm['escalation_timestamp'] = context.metadata.start_time
-
-                    print(json.dumps(decisions))
-              - action: internal.SetVariables
-                id: S33
-                name: Update Manager Decisions with Escalation
-                inputs:
-                  Variables:
-                    - Name: manager_decisions
-                      Type: List
-                      Value: '{{steps.S32.output}}'
-          - action: internal.ifFalseBranch
-            id: S34
-      - action: internal.ifCondition
-        id: S35
-        name: Check if Auto-Revocation Enabled
-        inputs:
-          condition:
-            sentence:
-              - lvalue: '{{inputs.enable_auto_revocation}}'
-                op: Equals
-                rvalue: "true"
-        steps:
-          - action: internal.ifTrueBranch
-            id: S36
-            steps:
-              - action: core.pythonV2
-                id: S37
-                name: Identify Permissions to Revoke
-                inputs:
-                  cli_version: 3.13.9
-                  code: |
-                    import json
-                    decisions = context.variables.manager_decisions or []
-                    to_revoke = []
-
-                    for perm in decisions:
-                        final_dec = perm.get('final_decision') or perm.get('manager_decision')
-                        if final_dec == 'Revoke':
-                            to_revoke.append({
-                                'id': perm.get('id'),
-                                'name': perm.get('name'),
-                                'type': perm.get('type'),
-                                'source': perm.get('source')
-                            })
-
-                    print(json.dumps(to_revoke))
-              - action: internal.SetVariables
-                id: S38
-                name: Store Revocation List
-                inputs:
-                  Variables:
-                    - Name: revoked_permissions
-                      Type: List
-                      Value: '{{steps.S37.output}}'
-              - action: internal.print
-                id: S39
-                name: Log Revocation Actions
-                inputs:
-                  text: |
-                    REVOCATION ACTIONS INITIATED:
-                    {{prettify_json(variables.revoked_permissions)}}
-
-                    NOTE: Actual IAM policy removal would be implemented here with aws.IAM_DetachUserPolicy or aws.IAM_DeleteUserPolicy actions
-          - action: internal.ifFalseBranch
-            id: S40
-      - action: core.pythonV2
-        id: S41
-        name: Generate Final Summary Report
-        inputs:
-          cli_version: 3.13.9
-          code: |
-            import json
-            from datetime import datetime
-
-            decisions = context.variables.manager_decisions or []
-            conflicts = context.steps.S27.output.conflicts or []
-            audit_log = context.variables.audit_log or []
-
-            kept = [d for d in decisions if (d.get('final_decision') or d.get('manager_decision')) == 'Keep']
-            revoked = [d for d in decisions if (d.get('final_decision') or d.get('manager_decision')) == 'Revoke']
-
-            summary = {
-                'review_metadata': {
-                    'user': context.metadata.user_email,
-                    'execution_id': context.metadata.execution_id,
-                    'execution_url': context.metadata.execution_url,
-                    'timestamp': context.metadata.start_time,
-                    'automation_name': context.metadata.automation_name
-                },
-                'review_summary': {
-                    'total_permissions_reviewed': len(decisions),
-                    'permissions_kept': len(kept),
-                    'permissions_revoked': len(revoked),
-                    'conflicts_detected': len(conflicts),
-                    'conflicts_escalated': len([c for c in conflicts if c.get('requires_escalation')])
-                },
-                'permissions_kept': kept,
-                'permissions_revoked': revoked,
-                'conflicts': conflicts,
-                'audit_log': audit_log
-            }
-
-            print(json.dumps(summary, indent=2))
-      - action: internal.print
-        id: S42
-        name: Print Final Summary
-        inputs:
-          text: |-
-            ========================================
-            USER ACCESS REVIEW - FINAL SUMMARY
-            ========================================
-
-            User: {{variables.user_name_display}}
-            Review Date: {{variables.review_timestamp}}
-
-            DECISIONS SUMMARY:
-            {{steps.S41.output}}
-
-            ========================================
-            Review Complete - Audit log stored for compliance
-            ========================================
-      - action: internal.new_dynamic_web_form
-        id: S47
-        name: New Web Form from JSON
-        inputs:
-          access_control: Anyone in this tenant
-          cta: Submit
-          header: Header
-          theme: Dark
-          web_form_inputs: '{}'
-          with_logo: false
-          with_metadata: false
-      - action: internal.Sleep
-        id: S48
-        name: Wait for Web Form Response
-        inputs:
-          Mode: Web Form Response
-          WebFormTimeoutDuration: "5"
-          WebFormTimeoutUnit: Hours
-      - action: core.emailV2
-        id: S49
-        name: Send Email via Blink
-        inputs:
-          Attachment Body: Custom attachment body
-          Attachment Files: Attachment Files
-          Attachment Name: Custom Attachment Name
-          Bcc: BCC
-          Cc: CC
-          Subject: subject
-          To: recipient
-          content_field_type: Rich Text
-          customHeaders: Custom Headers
-          rich_text_content: <p class="BlinksTheme__paragraph"><span >HTML Body</span></p>
+            queries(context)
+          working_directory: '{{get_file("uar_user_review").identifier}}'
       - action: tables.GetRecordsV3
-        id: S50
-        name: Get Records
-        inputs:
-          auto_pagination: false
-          ci: false
-          condition: '{}'
-          fields: campaign_key
-          include_column_headers: false
-          include_query_metadata: false
-          output_format: JSON
-          query_method: By Condition
-          return_response_without_result_key: false
-          table: uar_review_items
-      - action: tables.CreateOrUpdateRecords
-        id: S52
-        name: Create Or Update Records (In Bulk)
-        inputs:
-          key_field:
-            value: item_key
-            display_name: |-
-              Item Key
-              item_key
-          records: '[]'
-          table:
-            value: uar_review_items
-            display_name: |-
-              UAR Review Items
-              uar_review_items
-      - action: automations.1b8a4132-7aaa-4b53-ba10-0ce3e8e2013a
-        id: S53
-        name: Testing workflow-dev-skill
-        configuration:
-          run_async: true
-          subflow_future_schedule_time: '{{ Now() }}'
-      - action: tables.GetRecordsV3
-        id: S54
-        name: Get Records SQL
+        id: S4
+        name: Get Review
         inputs:
           auto_pagination: false
           ci: false
@@ -658,4 +61,373 @@ workflow:
           output_format: JSON
           query_method: SQL Query
           return_response_without_result_key: false
-          sql: query
+          sql: '{{steps.S3.output.review_sql}}'
+      - action: tables.GetRecordsV3
+        id: S5
+        name: Get Review Items
+        inputs:
+          auto_pagination: false
+          ci: false
+          include_column_headers: false
+          include_query_metadata: false
+          output_format: JSON
+          query_method: SQL Query
+          return_response_without_result_key: false
+          sql: '{{steps.S3.output.items_sql}}'
+      - action: core.pythonV2
+        id: S6
+        name: Determine Stage
+        inputs:
+          cli_version: 3.13.9
+          code: |-
+            from uar_user_review import start
+
+            start(context, context.steps.S4.output, context.steps.S5.output)
+          working_directory: '{{get_file("uar_user_review").identifier}}'
+      - action: internal.ifCondition
+        id: S7
+        name: User Review Needed?
+        inputs:
+          condition:
+            sentence:
+              - lvalue: '{{steps.S6.output.stage}}'
+                op: Equals
+                rvalue: user
+        steps:
+          - action: internal.ifTrueBranch
+            id: S8
+            steps:
+              - action: internal.new_dynamic_web_form
+                id: S9
+                name: User Review Form
+                inputs:
+                  access_control: Anyone in this tenant
+                  cta: Submit Review
+                  header: '{{steps.S6.output.header}}'
+                  theme: Dark
+                  web_form_inputs: '{{steps.S6.output.form_json}}'
+                  with_logo: false
+                  with_metadata: true
+              - action: core.pythonV2
+                id: S10
+                name: Record User Form Sent
+                inputs:
+                  cli_version: 3.13.9
+                  code: |-
+                    from uar_user_review import form_sent
+
+                    form_sent(context, context.steps.S6.output.review, "user")
+                  working_directory: '{{get_file("uar_user_review").identifier}}'
+              - action: tables.CreateOrUpdateRecords
+                id: S11
+                name: Update Review (Awaiting User)
+                inputs:
+                  key_field:
+                    value: review_key
+                    display_name: |-
+                      Review Key
+                      review_key
+                  records: '{{steps.S10.output.records}}'
+                  table:
+                    value: uar_reviews
+                    display_name: |-
+                      UAR Reviews
+                      uar_reviews
+              - action: core.emailV2
+                id: S12
+                name: Email User Review Link
+                inputs:
+                  Subject: 'Action required: access review {{inputs.campaign_key}}'
+                  To: '{{steps.S6.output.user_email}}'
+                  content_field_type: Rich Text
+                  rich_text_content: '<p class="BlinksTheme__paragraph"><span>Your quarterly access review ({{inputs.campaign_key}}) is ready: {{steps.S6.output.count}} permissions.</span></p><p class="BlinksTheme__paragraph"><span>Open the form and choose Keep or Revoke for each one: </span><a href="{{steps.S9.output.webform_form_url}}">{{steps.S9.output.webform_form_url}}</a></p><p class="BlinksTheme__paragraph"><span>Permissions marked with a warning are flagged as over-privileged; if you keep them, your manager reviews them. The form is open for {{inputs.review_window_hours}} hours.</span></p>'
+              - action: internal.Sleep
+                id: S13
+                name: Wait for User Review
+                inputs:
+                  Mode: Web Form Response
+                  WebFormTimeoutDuration: '{{inputs.review_window_hours}}'
+                  WebFormTimeoutUnit: Hours
+              - action: core.pythonV2
+                id: S14
+                name: Record User Decisions
+                inputs:
+                  cli_version: 3.13.9
+                  code: |-
+                    from uar_user_review import after_user
+
+                    after_user(context, context.steps.S6.output.items, context.steps.S13.output,
+                               context.steps.S6.output.field_map)
+                  working_directory: '{{get_file("uar_user_review").identifier}}'
+              - action: tables.CreateOrUpdateRecords
+                id: S15
+                name: Save User Decisions
+                inputs:
+                  key_field:
+                    value: item_key
+                    display_name: |-
+                      Item Key
+                      item_key
+                  records: '{{steps.S14.output.updates}}'
+                  table:
+                    value: uar_review_items
+                    display_name: |-
+                      UAR Review Items
+                      uar_review_items
+              - action: tables.CreateOrUpdateRecords
+                id: S16
+                name: Update Review (After User)
+                inputs:
+                  key_field:
+                    value: review_key
+                    display_name: |-
+                      Review Key
+                      review_key
+                  records: '{{steps.S14.output.review_records}}'
+                  table:
+                    value: uar_reviews
+                    display_name: |-
+                      UAR Reviews
+                      uar_reviews
+          - action: internal.ifFalseBranch
+            id: S17
+      - action: tables.GetRecordsV3
+        id: S19
+        name: Get Review (After User Stage)
+        inputs:
+          auto_pagination: false
+          ci: false
+          include_column_headers: false
+          include_query_metadata: false
+          output_format: JSON
+          query_method: SQL Query
+          return_response_without_result_key: false
+          sql: '{{steps.S3.output.review_sql}}'
+      - action: tables.GetRecordsV3
+        id: S20
+        name: Get Review Items (After User Stage)
+        inputs:
+          auto_pagination: false
+          ci: false
+          include_column_headers: false
+          include_query_metadata: false
+          output_format: JSON
+          query_method: SQL Query
+          return_response_without_result_key: false
+          sql: '{{steps.S3.output.items_sql}}'
+      - action: core.pythonV2
+        id: S21
+        name: Determine Stage (After User Stage)
+        inputs:
+          cli_version: 3.13.9
+          code: |-
+            from uar_user_review import start
+
+            start(context, context.steps.S19.output, context.steps.S20.output)
+          working_directory: '{{get_file("uar_user_review").identifier}}'
+      - action: internal.ifCondition
+        id: S22
+        name: Manager Review Needed?
+        inputs:
+          condition:
+            sentence:
+              - lvalue: '{{steps.S21.output.stage}}'
+                op: Equals
+                rvalue: manager
+        steps:
+          - action: internal.ifTrueBranch
+            id: S23
+            steps:
+              - action: internal.SetVariables
+                id: S24
+                name: Start Manager Review
+                inputs:
+                  Variables:
+                    - Name: manager_items
+                      Type: List
+                      Value: '{{steps.S21.output.items}}'
+                    - Name: manager_active
+                      Type: String
+                      Value: "true"
+              - action: internal.for
+                id: S25
+                name: Manager Review (asked again when a justification is missing)
+                inputs:
+                  items: '{{steps.S21.output.manager_attempts}}'
+                steps:
+                  - action: internal.ifCondition
+                    id: S26
+                    name: Manager Review Still Open?
+                    inputs:
+                      condition:
+                        sentence:
+                          - lvalue: '{{variables.manager_active}}'
+                            op: Equals
+                            rvalue: "true"
+                    steps:
+                      - action: internal.ifTrueBranch
+                        id: S27
+                        steps:
+                          - action: core.pythonV2
+                            id: S28
+                            name: Build Manager Form
+                            inputs:
+                              cli_version: 3.13.9
+                              code: |-
+                                from uar_user_review import manager_form
+
+                                manager_form(context, context.variables.manager_items)
+                              working_directory: '{{get_file("uar_user_review").identifier}}'
+                          - action: internal.new_dynamic_web_form
+                            id: S29
+                            name: Manager Review Form
+                            inputs:
+                              access_control: Anyone in this tenant
+                              cta: Submit Decisions
+                              header: '{{steps.S28.output.header}}'
+                              theme: Dark
+                              web_form_inputs: '{{steps.S28.output.form_json}}'
+                              with_logo: false
+                              with_metadata: true
+                          - action: core.pythonV2
+                            id: S30
+                            name: Record Manager Form Sent
+                            inputs:
+                              cli_version: 3.13.9
+                              code: |-
+                                from uar_user_review import form_sent
+
+                                form_sent(context, context.steps.S21.output.review, "manager")
+                              working_directory: '{{get_file("uar_user_review").identifier}}'
+                          - action: tables.CreateOrUpdateRecords
+                            id: S31
+                            name: Update Review (Awaiting Manager)
+                            inputs:
+                              key_field:
+                                value: review_key
+                                display_name: |-
+                                  Review Key
+                                  review_key
+                              records: '{{steps.S30.output.records}}'
+                              table:
+                                value: uar_reviews
+                                display_name: |-
+                                  UAR Reviews
+                                  uar_reviews
+                          - action: core.emailV2
+                            id: S32
+                            name: Email Manager Review Link
+                            inputs:
+                              Subject: 'Action required: over-privileged access for {{inputs.identity_key}}'
+                              To: '{{steps.S21.output.manager_email}}'
+                              content_field_type: Rich Text
+                              rich_text_content: '<p class="BlinksTheme__paragraph"><span>{{inputs.identity_key}} asked to keep {{steps.S28.output.count}} permissions flagged as over-privileged (access review {{inputs.campaign_key}}).</span></p><p class="BlinksTheme__paragraph"><span>Keep or revoke each one; a justification is required to keep it: </span><a href="{{steps.S29.output.webform_form_url}}">{{steps.S29.output.webform_form_url}}</a></p>'
+                          - action: internal.Sleep
+                            id: S33
+                            name: Wait for Manager Review
+                            inputs:
+                              Mode: Web Form Response
+                              WebFormTimeoutDuration: '{{inputs.review_window_hours}}'
+                              WebFormTimeoutUnit: Hours
+                          - action: core.pythonV2
+                            id: S34
+                            name: Record Manager Decisions
+                            inputs:
+                              cli_version: 3.13.9
+                              code: |-
+                                from uar_user_review import after_manager
+
+                                after_manager(context, context.variables.manager_items, context.steps.S33.output,
+                                              context.steps.S28.output.field_map, False, context.steps.S25.item)
+                              working_directory: '{{get_file("uar_user_review").identifier}}'
+                          - action: internal.ifCondition
+                            id: S35
+                            name: Any Manager Decisions?
+                            inputs:
+                              condition:
+                                sentence:
+                                  - lvalue: '{{steps.S34.output.has_updates}}'
+                                    op: Equals
+                                    rvalue: "true"
+                            steps:
+                              - action: internal.ifTrueBranch
+                                id: S48
+                                steps:
+                                  - action: tables.CreateOrUpdateRecords
+                                    id: S36
+                                    name: Save Manager Decisions
+                                    inputs:
+                                      key_field:
+                                        value: item_key
+                                        display_name: |-
+                                          Item Key
+                                          item_key
+                                      records: '{{steps.S34.output.updates}}'
+                                      table:
+                                        value: uar_review_items
+                                        display_name: |-
+                                          UAR Review Items
+                                          uar_review_items
+                              - action: internal.ifFalseBranch
+                                id: S37
+                          - action: tables.CreateOrUpdateRecords
+                            id: S38
+                            name: Update Review (After Manager)
+                            inputs:
+                              key_field:
+                                value: review_key
+                                display_name: |-
+                                  Review Key
+                                  review_key
+                              records: '{{steps.S34.output.review_records}}'
+                              table:
+                                value: uar_reviews
+                                display_name: |-
+                                  UAR Reviews
+                                  uar_reviews
+                          - action: internal.SetVariables
+                            id: S39
+                            name: Carry Items to Next Attempt
+                            inputs:
+                              Variables:
+                                - Name: manager_items
+                                  Type: List
+                                  Value: '{{steps.S34.output.items}}'
+                                - Name: manager_active
+                                  Type: String
+                                  Value: '{{steps.S34.output.resend}}'
+                      - action: internal.ifFalseBranch
+                        id: S40
+          - action: internal.ifFalseBranch
+            id: S41
+      - action: internal.ifCondition
+        id: S42
+        name: Auto-Revocation Enabled?
+        inputs:
+          condition:
+            sentence:
+              - lvalue: '{{inputs.enable_auto_revocation}}'
+                op: Equals
+                rvalue: "true"
+        steps:
+          - action: internal.ifTrueBranch
+            id: S43
+            steps:
+              - action: internal.print
+                id: S44
+                name: Log Revocations
+                inputs:
+                  text: |-
+                    REVOCATIONS FOR {{steps.S3.output.review_key}}
+                    Items with final_decision = Revoke and remediation_status = Pending in uar_review_items.
+                    NOTE: the AWS, GitHub and Entra ID removal actions are not implemented yet.
+          - action: internal.ifFalseBranch
+            id: S45
+      - action: internal.print
+        id: S46
+        name: Print Summary
+        inputs:
+          text: |-
+            USER ACCESS REVIEW {{steps.S3.output.review_key}}
+            Stage at start: {{steps.S6.output.stage}}
+            Stage after user review: {{steps.S21.output.stage}}
