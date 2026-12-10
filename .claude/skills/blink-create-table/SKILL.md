@@ -27,6 +27,7 @@ Check the requests first. `--dry-run` sends nothing:
 C=.claude/skills/blink-create-table/create_table.py
 python3 $C --dry-run create "Test Table" --description "A test table" --field "Text:text" --field "Long Text Rich Text:rich-text" --field "Second Number:number"
 python3 $C --dry-run delete-field test_table risk_measurement
+python3 $C --dry-run create "Bare Table" --no-defaults --field "Title:text" --field "Score:number"
 ```
 
 Without `--dry-run`, writes need `--yes` (the script refuses otherwise). **Confirm with the user before
@@ -41,8 +42,14 @@ The live (`--yes`) path has not been run from this script. Its request bodies ma
 
 - **The table slug is derived**: "Test Table" becomes `test_table`, and field "Second Number" becomes
   `second_number`. The script takes the slug from the create response; use it for every later call.
-- **`with_default_fields` already creates `name` and `number`** (and two empty default records). Adding a
-  field called "Number" fails with `400 field 'number' already exists in table 'test_table'`.
+- **By default the table gets `name` and `number` fields and two empty records** (the UI sends the options
+  `with_default_fields` and `with_default_records`). Adding a field called "Number" then fails with
+  `400 field 'number' already exists in table 'test_table'`.
+- **To create a table without the defaults**, use `create --no-defaults` (or `--no-default-fields` /
+  `--no-default-records` separately). They just omit the matching option from the request, since the app treats
+  the two as independent flags. **Not yet confirmed against the live API**: it is not known whether Blink
+  accepts a table with no `name` column, so check the result with `show` after the first real run.
+- **Risk-level values:** low 1, medium 2, high 3, critical 4 (from the app's code; only 1 was recorded).
 - **"Rich text" is not a type.** It is `type: long-text` with `attributes.is_rich_text: true` (`rich-text` here).
 - **A list field's `default_value` is a JSON array.** The UI's "Insert comma-delimited items" mode stored the
   whole string as one element, so pass real elements.

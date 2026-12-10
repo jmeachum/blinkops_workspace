@@ -89,12 +89,13 @@ def send(args, method, path, body=None):
 
 def cmd_create(args):
     fields = parse_fields(args)
-    body = {
-        "display_name": args.name,
-        "description": args.description,
-        # what the UI sends: default fields (name, number) and two empty default records
-        "options": ["with_default_fields", "with_default_records"],
-    }
+    # The UI sends both flags: default fields (name, number) and two empty default records.
+    options = []
+    if not (args.no_defaults or args.no_default_fields):
+        options.append("with_default_fields")
+    if not (args.no_defaults or args.no_default_records):
+        options.append("with_default_records")
+    body = {"display_name": args.name, "description": args.description, "options": options}
     table = send(args, "POST", "/workspace/{ws_id}/table", body)
     slug = (table.get("table") or {}).get("name") or "<table>"
     print(f"table {args.name!r} -> slug {slug}", file=sys.stderr)
@@ -143,6 +144,10 @@ def main():
     s = sp.add_parser("create", help="create a table, then its fields")
     s.add_argument("name", help="display name; Blink derives the slug (Test Table -> test_table)")
     s.add_argument("--description", default="")
+    s.add_argument("--no-defaults", action="store_true",
+                   help="omit both default flags: no default name/number fields and no default records")
+    s.add_argument("--no-default-fields", action="store_true", help="omit the default name and number fields")
+    s.add_argument("--no-default-records", action="store_true", help="omit the two empty default records")
     fields_opts(s)
     s.set_defaults(fn=cmd_create)
     s = sp.add_parser("add-field", help="add fields to an existing table")
