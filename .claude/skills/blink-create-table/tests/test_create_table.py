@@ -66,6 +66,65 @@ def test_unknown_type_exits():
         ct.field_body("A", "bogus")
 
 
+# The 15 types the Tables UI offers, as (UI type we accept, API `type` it must send).
+UI_TYPES = [
+    ("text", "text"), ("long-text", "long-text"), ("number", "number"), ("list", "list"),
+    ("single-select", "single-select"), ("multi-select", "multi-select"), ("checkbox", "checkbox"),
+    ("toggle", "checkbox"), ("date", "date"), ("user", "user"), ("vendor", "vendor"),
+    ("risk-level", "risk-level"), ("attachment", "attachment"),
+]
+
+
+@pytest.mark.parametrize(("ui", "api_type"), UI_TYPES)
+def test_every_simple_ui_type_maps_to_its_api_type(ui, api_type):
+    assert ct.field_body("F", ui)["type"] == api_type
+
+
+def test_toggle_is_a_checkbox_with_istoggle():
+    b = ct.field_body("On", "toggle")
+    assert b["type"] == "checkbox" and b["attributes"]["isToggle"] is True
+    assert "isToggle" not in ct.field_body("On", "checkbox")["attributes"]
+
+
+def test_file_and_date_time_aliases():
+    assert ct.field_body("F", "file")["type"] == "attachment"
+    assert ct.field_body("D", "date-time")["type"] == "date"
+
+
+def test_multi_vendor_uses_vendors_type():
+    assert ct.field_body("V", "vendors")["type"] == "vendors"
+
+
+def test_select_options_and_date_time_pass_through():
+    b = ct.field_body("S", "single-select", {"options": ["a", "b"], "options_order": "manual"})
+    assert b["attributes"]["options"] == ["a", "b"] and b["attributes"]["options_order"] == "manual"
+    assert ct.field_body("When", "date", {"include_time": True})["attributes"]["include_time"] is True
+
+
+def test_reference_requires_table_and_display_column():
+    with pytest.raises(SystemExit, match="table_reference"):
+        ct.field_body("Owner", "reference")
+    with pytest.raises(SystemExit, match="table_reference"):
+        ct.field_body("Owner", "reference", {"table_reference": {"table_name": "users"}})
+    ref = {"table_reference": {"table_name": "users", "display_name_field": "name"}}
+    assert ct.field_body("Owner", "reference", ref)["attributes"]["table_reference"]["table_name"] == "users"
+
+
+def test_button_requires_actions():
+    with pytest.raises(SystemExit, match="actions"):
+        ct.field_body("Go", "button")
+    action = {"name": "run", "type": "custom", "display_name": "Run"}
+    assert ct.field_body("Go", "button", {"actions": [action]})["attributes"]["actions"] == [action]
+
+
+def test_types_command_lists_every_type_offline(monkeypatch, capsys):
+    for var in ("BLINK_TENANT", "BLINK_API_KEY", "BLINK_WS_ID"):
+        monkeypatch.delenv(var)
+    run(monkeypatch, "types")
+    out = capsys.readouterr().out
+    assert all(t in out for t in ct.TYPES) and "toggle" in out
+
+
 # ------------------------------------------------------------------ create
 
 

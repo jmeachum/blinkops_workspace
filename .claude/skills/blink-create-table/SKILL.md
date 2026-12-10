@@ -1,6 +1,6 @@
 ---
 name: blink-create-table
-description: Create a Blink (BlinkOps) table and add, delete or inspect its fields (text, long text, rich text, number, list, risk level) the way the Tables UI does. Use when asked to create, make, add, build or set up a Blink table, add a column or field to a table, or remove a field.
+description: Create a Blink (BlinkOps) table and add, delete or inspect its fields (text, long text, rich text, number, list, single/multi-select, checkbox, toggle, date, user, vendor, risk level, reference, file) the way the Tables UI does. Use when asked to create, make, add, build or set up a Blink table, add a column or field to a table, or remove a field.
 ---
 
 # Create a Blink table
@@ -31,7 +31,7 @@ python3 $C --dry-run delete-field test_table risk_measurement
 
 Without `--dry-run`, writes need `--yes` (the script refuses otherwise). **Confirm with the user before
 running one against the tenant.** Global flags go before the subcommand:
-`python3 $C --yes create ...`, `add-field <table-slug> ...`, `show <table-slug>` (read-only).
+`python3 $C --yes create ...`, `add-field <table-slug> ...`, `show <table-slug>` (read-only), `types` (offline list of field types).
 Use `--fields spec.json` (`[{"name","type","attributes"?}]`) for defaults, e.g. a list default
 `{"default_value":["a","b"]}` or a risk-level default `{"default_value":1}`.
 
@@ -47,8 +47,34 @@ The live (`--yes`) path has not been run from this script. Its request bodies ma
 - **A list field's `default_value` is a JSON array.** The UI's "Insert comma-delimited items" mode stored the
   whole string as one element, so pass real elements.
 - **Risk level** is `type: risk-level` with an integer `default_value` (1 displayed as "Low").
-- **Single-select** exists in the UI, but its `attributes.options` shape was not recorded, so it is not supported.
 - **Table delete was not recorded**: there is no command for it. Delete tables in the UI.
+
+## Field types
+
+The UI offers 15 types, more than the public docs list. `python3 $C types` prints them offline (also `file` for
+`attachment`, and `date-time` for `date`). Two UI labels differ from the API name: **Date & time** is `date`,
+**File** is `attachment`; **Risk measurement** is `risk-level`.
+
+| Confidence | Types |
+|---|---|
+| **Recorded** from real requests | `text`, `long-text`, `rich-text`, `number`, `list`, `risk-level` |
+| **From the web app's own code** (the form-to-request builder), not yet confirmed by a recorded call | `single-select`, `multi-select`, `checkbox`, `toggle`, `date`, `button`, `user`, `vendor`, `vendors`, `reference`, `attachment` |
+
+What the app's code says about the unconfirmed ones:
+- **`toggle`** is not an API type: it sends `type: checkbox` with `attributes.isToggle: true`.
+- **`vendor` with Multi-select ticked** sends `type: vendors` (use `vendors`).
+- **`single-select` / `multi-select`**: `attributes.options` (list of strings), optional `options_order: "manual"`
+  (omitted means alphabetical), optional `options_metadata` (colors), `default_value`.
+- **`date`**: `attributes.include_time` (bool).
+- **`reference`**: `attributes.table_reference: {table_name, display_name_field}`; the display column must be a
+  text column of the referenced table. The script refuses to send it without both.
+- **`button`**: needs a non-empty `attributes.actions`; the action shape was not recorded, so the script only
+  checks that the list is present.
+- `is_unique` is offered by the UI only for text, number, date and user.
+
+Pass any of these attributes through `--fields spec.json`. To confirm an unconfirmed type, create one in the UI
+with the recorder (or DevTools Network tab) on, or run the script with `--yes` against a throwaway table and
+check the field appears.
 
 ## Troubleshooting
 

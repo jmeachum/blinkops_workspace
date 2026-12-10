@@ -23,19 +23,46 @@ try:
 except ImportError as e:  # pragma: no cover
     sys.exit(f"create_table: cannot import the blink-api skill ({e}); run `uv sync` in the repo root")
 
-# UI field type -> API `type`. "rich-text" is the UI's Long Text + "Rich text" checkbox.
-TYPES = {"text", "long-text", "number", "list", "risk-level", "rich-text"}
-# Recorded from the UI but not exercised through this script: single-select (options live in
-# attributes.options, shape not recorded), so it is not offered here.
+# UI field type -> (API `type`, attributes the UI always adds for it, one-line help).
+# text, long-text, rich-text, number, list and risk-level were recorded from real requests. The rest
+# come from the Blink web app's own form-to-request builder, so their bodies are not yet confirmed
+# against a recorded call (see SKILL.md).
+TYPES = {
+    "text": ("text", {}, "plain text; attributes: default_value, is_unique"),
+    "long-text": ("long-text", {}, "multi-line text; attributes: default_value"),
+    "rich-text": ("long-text", {"is_rich_text": True}, "long text with headings, lists, links"),
+    "number": ("number", {}, "attributes: default_value, is_unique"),
+    "list": ("list", {}, "list of strings; attributes: default_value = JSON array"),
+    "single-select": ("single-select", {}, "attributes: options [..], options_order (manual), default_value"),
+    "multi-select": ("multi-select", {}, "attributes: options [..], options_order (manual)"),
+    "checkbox": ("checkbox", {}, "boolean; attributes: default_value"),
+    "toggle": ("checkbox", {"isToggle": True}, "a checkbox shown as a switch (API type is checkbox)"),
+    "date": ("date", {}, "UI 'Date & time'; attributes: include_time (bool), is_unique"),
+    "button": ("button", {}, "REQUIRES attributes.actions (non-empty list); action shape not recorded"),
+    "user": ("user", {}, "a Blink user; attributes: is_unique"),
+    "vendor": ("vendor", {}, "a security vendor"),
+    "vendors": ("vendors", {}, "UI 'Vendor' with Multi-select ticked"),
+    "risk-level": ("risk-level", {}, "UI 'Risk measurement'; attributes: default_value int (1 = Low)"),
+    "reference": ("reference", {}, "REQUIRES attributes.table_reference {table_name, display_name_field}"),
+    "attachment": ("attachment", {}, "UI 'File'"),
+}
+ALIASES = {"file": "attachment", "date-time": "date"}
 
 
 def field_body(name: str, ftype: str, attributes: dict | None = None) -> dict:
+    ftype = ALIASES.get(ftype, ftype)
     if ftype not in TYPES:
-        sys.exit(f"create_table: unknown field type {ftype!r}; one of {sorted(TYPES)}")
-    attrs = {"options": [], "is_unique": False, **(attributes or {})}
-    if ftype == "rich-text":
-        ftype, attrs["is_rich_text"] = "long-text", True
-    return {"type": ftype, "display_name": name, "attributes": attrs}
+        sys.exit(f"create_table: unknown field type {ftype!r}; one of {sorted(TYPES)} (see `types`)")
+    api_type, fixed, _ = TYPES[ftype]
+    attrs = {"options": [], "is_unique": False, **fixed, **(attributes or {})}
+    if ftype == "button" and not attrs.get("actions"):
+        sys.exit("create_table: a button field needs attributes.actions (the UI requires at least one)")
+    if ftype == "reference":
+        ref = attrs.get("table_reference") or {}
+        if not (ref.get("table_name") and ref.get("display_name_field")):
+            sys.exit("create_table: a reference field needs attributes.table_reference "
+                     "{table_name, display_name_field} (the display column must be a text column)")
+    return {"type": api_type, "display_name": name, "attributes": attrs}
 
 
 def parse_fields(args) -> list[dict]:
@@ -87,6 +114,13 @@ def cmd_delete_field(args):
     send(args, "DELETE", f"/workspace/{{ws_id}}/table/{seg(args.table)}/fields/{seg(args.field)}")
 
 
+def cmd_types(args):
+    """Offline: the field types this script can send."""
+    for k, (api, fixed, help_) in TYPES.items():
+        sent = api + (f" +{json.dumps(fixed)}" if fixed else "")
+        print(f"{k:14} -> {sent:38} {help_}")
+
+
 def cmd_show(args):
     """Read-only: one record shows the table's columns (the UI does the same query)."""
     r = api_call("POST", f"/workspace/{{ws_id}}/table/{seg(args.table)}/post_query",
@@ -103,7 +137,7 @@ def main():
 
     def fields_opts(s):
         s.add_argument("--field", action="append", default=[], metavar="NAME:TYPE",
-                       help=f"repeatable; TYPE one of {sorted(TYPES)}")
+                       help="repeatable; TYPE: see the `types` command")
         s.add_argument("--fields", metavar="FILE", help='JSON list of {"name","type","attributes"?}')
 
     s = sp.add_parser("create", help="create a table, then its fields")
@@ -119,13 +153,16 @@ def main():
     s.add_argument("table")
     s.add_argument("field", help="field slug")
     s.set_defaults(fn=cmd_delete_field)
+    s = sp.add_parser("types", help="offline: list the field types and their attributes")
+    s.set_defaults(fn=cmd_types)
     s = sp.add_parser("show", help="read-only: list a table's columns")
     s.add_argument("table")
     s.set_defaults(fn=cmd_show)
 
     args = ap.parse_args()
     try:
-        load_settings()
+        if args.cmd != "types":  # offline command, needs no BLINK_* settings
+            load_settings()
         args.fn(args)
     except BlinkError as e:
         sys.exit(f"create_table: {e}")
