@@ -1,0 +1,70 @@
+import json
+from pathlib import Path
+
+import pytest
+from blink_context import make_context
+from uar_review import transform
+from uar_user_review import after_manager, after_user, form_sent, rows, start
+
+HERE = Path(__file__).resolve()
+MOCK = HERE.parents[2] / "uar_mock_data.json"
+NOW = "2026-12-10T09:00:00+00:00"
+RK = "2026-Q4|emma.wilson@example.com"
+
+
+@pytest.fixture
+def table():
+    out = transform.build(json.loads(MOCK.read_text()), "2026-Q4", NOW)["tables"]
+    items = [{**r, "user_decision": "Pending", "manager_review_required": False, "manager_decision": "Pending",
+              "manager_justification": "", "final_decision": "Pending"} for r in out["uar_review_items"]]
+    return {"items": {"results": items}, "reviews": {"results": out["uar_reviews"]}}
+
+
+def ctx(**inputs):
+    base = {"campaign_key": "2026-Q4", "identity_key": "Emma.Wilson@example.com"}
+    return make_context(inputs={**base, **inputs}, metadata={"execution_id": "exec-1"})
+
+
+def test_start_user_stage(table, capsys):
+    out = start(ctx(), table["reviews"], table["items"])
+    assert json.loads(capsys.readouterr().out) == out
+    assert out["stage"] == "user" and out["count"] == 18 and out["review_key"] == RK
+    assert out["user_email"] == "emma.wilson@example.com" and out["manager_email"] == "david.miller@example.com"
+
+
+def test_full_user_then_manager_flow(table, capsys):
+    s = start(ctx(), table["reviews"], table["items"])
+    sent = form_sent(ctx(review_window_hours=24), s["review"], "user")
+    assert sent["status"] == "Awaiting User" and sent["last_execution_id"] == "exec-1"
+    resp = {k: "Keep" for k in s["field_map"]}
+    u = after_user(ctx(), s["items"], json.dumps({"response": resp}), s["field_map"], "false")
+    assert u["stage"] == "manager"
+    m = start(ctx(), table["reviews"], u["items"])
+    assert m["stage"] == "manager" and m["count"] == 8
+    resp = {k: "Revoke" for k in m["field_map"]}
+    done = after_manager(ctx(), m["items"], resp, m["field_map"], False, "1")
+    assert done["review"]["status"] == "Complete"
+    final = start(ctx(), table["reviews"], done["items"])
+    assert final["stage"] == "complete" and final["count"] == 0
+    capsys.readouterr()
+
+
+def test_user_timeout(table, capsys):
+    s = start(ctx(), table["reviews"], table["items"])
+    u = after_user(ctx(), s["items"], None, s["field_map"], "true")
+    assert u["review"]["status"] == "User No Response" and u["stop"] is True
+    capsys.readouterr()
+
+
+def test_no_items_is_complete_and_inputs_required(capsys):
+    assert start(ctx(), [], [])["stage"] == "complete"
+    with pytest.raises(ValueError, match="campaign_key and identity_key"):
+        start(make_context(inputs={"campaign_key": "2026-Q4"}), [], [])
+    capsys.readouterr()
+
+
+def test_rows_shapes():
+    assert rows([{"a": 1}, "x"]) == [{"a": 1}]
+    assert rows({"records": [{"a": 1}]}) == [{"a": 1}]
+    assert rows({"a": 1}) == [{"a": 1}]
+    assert rows({}) == [] and rows(None) == [] and rows("[]") == []
