@@ -1,3 +1,5 @@
+import json
+
 import pytest
 from uar_review import review, transform
 
@@ -188,3 +190,15 @@ def test_select_reviews_skips_active_forms():
 
 def items_by_key(items):
     return {i["item_key"]: i for i in items}
+
+
+def test_real_blink_form_output_shape(items):
+    """The web form step's output after submission (seen 2026-12-10, run 97876e07): a JSON string with the answers
+    under ``response``. Before submission the same output is the form URL, which reads as no answers."""
+    f = review.user_form(items)
+    real = json.dumps({"result": "OK", "response": {k: "Keep" for k in f["field_map"]},
+                       "metadata": {"user": "u@example.com", "timestamp": "2026-12-10T07:53:33Z", "session_id": "s"}})
+    assert review.answers(real, f["field_map"]) == {k: "Keep" for k in f["field_map"]}
+    assert review.answers("https://m3680.app.blinkops.com/forms/x", f["field_map"]) == {}
+    out = review.apply_user_review(items, real, f["field_map"], RK, LATER)
+    assert out["stage"] == "manager" and out["review"]["status"] == "Awaiting Manager"
