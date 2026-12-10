@@ -586,28 +586,55 @@ workflow:
         inputs:
           access_control: Anyone in this tenant
           cta: Submit
+          header: Header
           theme: Dark
+          web_form_inputs: '{}'
+          with_logo: false
+          with_metadata: false
       - action: internal.Sleep
         id: S48
+        name: Wait for Web Form Response
         inputs:
           Mode: Web Form Response
+          WebFormTimeoutDuration: "5"
           WebFormTimeoutUnit: Hours
       - action: core.emailV2
         id: S49
         name: Send Email via Blink
         inputs:
-          content_field_type: Regular Text
-          contentType: text/plain
+          Attachment Body: Custom attachment body
+          Attachment Files: Attachment Files
+          Attachment Name: Custom Attachment Name
+          Bcc: BCC
+          Cc: CC
+          Subject: subject
+          To: recipient
+          content_field_type: Rich Text
+          customHeaders: Custom Headers
+          rich_text_content: <p class="BlinksTheme__paragraph"><span >HTML Body</span></p>
       - action: tables.GetRecordsV3
         id: S50
         name: Get Records
         inputs:
+          auto_pagination: false
+          ci: false
+          condition: '{}'
+          fields: name, number, id, created_at, updated_at, created_by, updated_by, text, long_text, long_text_rich_text, second_number, list_by_item
+          include_column_headers: false
+          include_query_metadata: false
           output_format: JSON
           query_method: By Condition
-          sort: Ascending
+          return_response_without_result_key: false
+          table: test_table
       - action: tables.CreateOrUpdateRecords
         id: S52
         name: Create Or Update Records (In Bulk)
+        inputs:
+          table:
+            value: test_table
+            display_name: |-
+              Test Table
+              test_table
       - action: automations.1b8a4132-7aaa-4b53-ba10-0ce3e8e2013a
         id: S53
         name: Testing workflow-dev-skill
