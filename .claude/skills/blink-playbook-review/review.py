@@ -38,6 +38,17 @@ LIMITS_FILE = HERE / "limits.json"
 OBSERVED_FILE = HERE / "observed.local.json"
 SEVERITIES = ("info", "warn", "error")
 
+def _covers_non_429_4xx(code):
+    """True if a retry status code or range ("404", "400-499") includes a 4xx other than 429 (rate limit)."""
+    lo, _, hi = str(code).strip().partition("-")
+    try:
+        lo_n = int(lo)
+        hi_n = int(hi) if hi else lo_n
+    except ValueError:
+        return False
+    return any(c != 429 for c in range(max(lo_n, 400), min(hi_n, 499) + 1))
+
+
 RULES = {
     # error handling / failure handling
     "EH-REF-INPUT": ("error", "error-handling", "Expression references an input the playbook does not define"),
@@ -293,9 +304,9 @@ def check_playbook(pb: dict, settings: dict, limits: dict, observed: dict | None
             if not connector:
                 add("EH-RETRY-NONHTTP", s, f"{s.action} is not an HTTP/connector action; Blink offers step retry "
                     "for HTTP actions only, so this setting may do nothing.", "Handle retries inside the code.")
-            if any(c.startswith("4") for c in codes):
-                add("EH-RETRY-4XX", s, f"retry_status_codes {codes} include 4xx; a 400/401/403/404 fails the same "
-                    "way every attempt and only delays the failure.", "Retry 429 and 500-599 only.")
+            if any(_covers_non_429_4xx(c) for c in codes):
+                add("EH-RETRY-4XX", s, f"retry_status_codes {codes} include 4xx other than 429; a 400/401/403/404 "
+                    "fails the same way every attempt and only delays the failure.", "Retry 429 and 500-599 only.")
             n_retry = _num(raw.get("max_retries") or 1)
             if not 1 <= n_retry <= limits["max_retries"]:
                 add("EH-RETRY-MAX", s, f"max_retries {raw.get('max_retries')} is outside 1-{limits['max_retries']}.",

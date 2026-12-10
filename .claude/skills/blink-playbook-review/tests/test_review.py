@@ -408,3 +408,20 @@ def test_repo_playbooks_parse():
     """Every synced playbook can be reviewed without crashing."""
     for d in rv.branch_dirs([], "both"):
         assert rv.review_dir(d, LIMITS, None)["steps"] >= 0
+
+
+def test_retry_429_is_not_flagged_as_4xx():
+    def codes(c):
+        return run(wf(f"""
+- action: http.Get
+  id: S1
+  retry: true
+  max_retries: 3
+  interval_type: exponential
+  retry_status_codes: {c}
+  inputs: {{url: u}}
+"""))
+    assert "EH-RETRY-4XX" not in codes("[429, 500-599]")
+    assert "EH-RETRY-4XX" not in codes("[429-429]")
+    assert "EH-RETRY-4XX" in codes("[404, 500-599]")
+    assert "EH-RETRY-4XX" in codes("[400-499]")
