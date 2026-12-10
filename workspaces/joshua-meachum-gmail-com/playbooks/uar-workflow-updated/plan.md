@@ -128,6 +128,9 @@ their shape.
    draft-saves, `pull`, mock push, delete temp YAML. Offer `blink-playbook-review` on both.
 
 ## Verification
+Planned checks. What was actually tested, and when: [test.md](test.md) (this playbook) and
+[../uar-weekly-dispatcher/test.md](../uar-weekly-dispatcher/test.md).
+
 - pytest + ruff green; coverage above the 85% floor.
 - Blink test run of the dispatcher with the mock: 5 tables filled (1 campaign, 1 identity, 18 entitlements,
   1 review, 18 items); one async per-user run starts.

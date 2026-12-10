@@ -1,0 +1,33 @@
+# UAR Workflow - Updated: test record
+Workspace: joshua-meachum-gmail-com   Branch: draft only
+
+This file lists what was tested, when, against which draft version, and the result. It is written by hand and
+`pull` never touches it. Add a row to the log for each test, newest last. Design: [plan.md](plan.md). Dispatcher
+tests, and how to reset the tables between tests:
+[../uar-weekly-dispatcher/test.md](../uar-weekly-dispatcher/test.md).
+
+All runs were started by the UAR Weekly Dispatcher as async draft runs, for `emma.wilson@example.com` (18
+permissions, 8 over-privileged), with the user and manager override emails set.
+
+## Test log
+
+| # | Date (UTC) | Draft | Test | Execution | Result |
+|---|---|---|---|---|---|
+| U1 | 2026-12-10 15:21 | v31 | User email shows the form link and the permissions table | `9c8e35fa-7f95-4349-8732-1db59bb0130c` | Pass. The table is in the email. Gmail hides it behind "•••" (trimmed content) when an earlier email in the same conversation had the same table, so it can look missing. |
+| U2 | 2026-12-10 15:21 | v31 | User keeps all 18 → manager form lists only the 8 over-privileged items | `9c8e35fa-7f95-4349-8732-1db59bb0130c` | Pass. 10 items not flagged: manager "Not Required", final Keep. |
+| U3 | 2026-12-10 | v31 | Manager revokes 7 and keeps 1 **without** a justification → asked again for that item only; keeps it with a reason | `9c8e35fa-7f95-4349-8732-1db59bb0130c` | Pass. Second form listed only `acme-corp/infra-prod`. Final: 7 Revoke (remediation Pending), 1 Keep with justification. Review Complete, 0 open items. Found issues F1 and F2. |
+| U4 | 2026-12-10 15:38 | v31 | Campaign `2027-Q1`: user revokes all 8 HIGH (the over-privileged ones), keeps 7 MEDIUM and 3 LOW → no manager review | `5c568633-632f-4a3c-b062-9d6dd6349756` | Pass. Stage after user review: complete. No manager form; all 18 items manager "Not Required". |
+
+Not tested yet:
+- A user form that times out (No Response) or a manager form that times out.
+- The manager asked three times without a justification (the item becomes No Response).
+- Automatic revocation (S42–S44; the removal actions are not implemented).
+- The fixes for F1 and F2 (draft v32).
+
+## Issues found while testing
+
+| # | Found in | Issue | Status |
+|---|---|---|---|
+| F1 | U3 | `manager_attempts` on the review row stayed 1 after the manager form was sent twice. Each send wrote the count read at the start of the manager stage plus one. | Fixed in draft v32 (`309f4d2`): `4d3ecda` (lib), `c0cdda6` (package); S30 passes the attempt number. Not re-tested yet. |
+| F2 | U3 | The run summary (S46) stopped after the user stage. It showed nothing about the manager's decisions or the final status. | Fixed in draft v32 (`309f4d2`): S49–S51 read the final rows and build the summary. Not re-tested yet. |
+| F3 | Dispatcher | Subflow inputs: temporary `aws_region` and `user_name` inputs (added in v31) until this draft is published. | See [docs/bugs/sub_flow_input_required.md](../../../../docs/bugs/sub_flow_input_required.md). |
