@@ -2,6 +2,12 @@ name: UAR Workflow - Updated
 automation_type: on_demand
 desc: User Access Review workflow
 inputs:
+  aws_region:
+    default: us-east-1
+    display_name: AWS Region (temporary, unused; see docs/bugs/sub_flow_input_required.md)
+    index: 7
+    required: false
+    type: text
   campaign_key:
     display_name: Campaign Key (e.g. 2026-Q4)
     index: 1
@@ -26,6 +32,11 @@ inputs:
     default: "160"
     display_name: Hours to Answer a Form
     index: 3
+    required: false
+    type: text
+  user_name:
+    display_name: IAM User Name (temporary, unused; see docs/bugs/sub_flow_input_required.md)
+    index: 8
     required: false
     type: text
   user_override_email:
