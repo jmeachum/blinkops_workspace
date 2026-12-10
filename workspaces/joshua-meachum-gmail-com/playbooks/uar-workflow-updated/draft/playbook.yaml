@@ -298,7 +298,7 @@ workflow:
                 id: S25
                 name: Manager Review (asked again when a justification is missing)
                 inputs:
-                  items: '{{steps.S21.output.manager_attempts}}'
+                  items: '{{value_or_default(steps.S21.output.manager_attempts, [])}}'
                 steps:
                   - action: internal.ifCondition
                     id: S26
