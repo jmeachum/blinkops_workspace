@@ -114,7 +114,7 @@ uv run .claude/skills/blink-sync/blink_sync.py pull                # commits the
 
 - `draft-save` first reads `GET .../draft` to get `playbook_version_id` and `playbook_version_generation_id`, then saves with them. It stops if the playbook has no draft. It prints the save response without the empty `Playbook` object and the stale `updated_at`.
 - It refuses to run without `--yes`. Confirm with the user before using it.
-- **`draft-create`** copies what the UI does (recorded 2026-12-10): `POST .../playbooks/ui` makes the playbook with **no versions**, then `POST .../playbooks/{id}/versions/new/save` saves the first draft. Unlike the documented `POST .../playbooks`, it makes no public version. The `new/save` body (`{"playbook", "generation_id": 0}`) mirrors `draft-save` and is **not yet verified live**; the command reads `GET .../draft` afterwards and reports the playbook id if no draft exists.
+- **`draft-create`** copies what the UI does (recorded 2026-12-10): `POST .../playbooks/ui` makes the playbook with **no versions**, then `POST .../playbooks/{id}/versions/new/save` saves the first draft. Unlike the documented `POST .../playbooks`, it makes no public version. The `new/save` body (`{"playbook", "generation_id": 0}`) mirrors `draft-save` and was **verified live 2026-12-10**: the playbook got `draft v1` and no public version. The command reads `GET .../draft` afterwards and reports the playbook id if no draft exists.
 - The YAML file must be inside the current directory (see Gotchas). Delete it afterwards if it came from a real playbook.
 
 ## RQL (the `q` parameter)
