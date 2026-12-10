@@ -150,7 +150,7 @@ workflow:
                   Subject: 'Action required: access review {{inputs.campaign_key}}'
                   To: '{{steps.S6.output.user_email}}'
                   content_field_type: Rich Text
-                  rich_text_content: '<p class="BlinksTheme__paragraph"><span>Your quarterly access review ({{inputs.campaign_key}}) is ready: {{steps.S6.output.count}} permissions.</span></p><p class="BlinksTheme__paragraph"><span>Open the form and choose Keep or Revoke for each one: </span><a href="{{steps.S9.output.webform_form_url}}">{{steps.S9.output.webform_form_url}}</a></p><p class="BlinksTheme__paragraph"><span>Permissions marked with a warning are flagged as over-privileged; if you keep them, your manager reviews them. The form is open for {{inputs.review_window_hours}} hours.</span></p>'
+                  rich_text_content: '<p class="BlinksTheme__paragraph"><span>Your quarterly access review ({{inputs.campaign_key}}) is ready: {{steps.S6.output.count}} permissions.</span></p><p class="BlinksTheme__paragraph"><span>Open the form and choose Keep or Revoke for each one: </span><a href="{{steps.S9.output}}">{{steps.S9.output}}</a></p><p class="BlinksTheme__paragraph"><span>Permissions marked with a warning are flagged as over-privileged; if you keep them, your manager reviews them. The form is open for {{inputs.review_window_hours}} hours.</span></p>'
               - action: internal.Sleep
                 id: S13
                 name: Wait for User Review
@@ -331,7 +331,7 @@ workflow:
                               Subject: 'Action required: over-privileged access for {{inputs.identity_key}}'
                               To: '{{steps.S21.output.manager_email}}'
                               content_field_type: Rich Text
-                              rich_text_content: '<p class="BlinksTheme__paragraph"><span>{{inputs.identity_key}} asked to keep {{steps.S28.output.count}} permissions flagged as over-privileged (access review {{inputs.campaign_key}}).</span></p><p class="BlinksTheme__paragraph"><span>Keep or revoke each one; a justification is required to keep it: </span><a href="{{steps.S29.output.webform_form_url}}">{{steps.S29.output.webform_form_url}}</a></p>'
+                              rich_text_content: '<p class="BlinksTheme__paragraph"><span>{{inputs.identity_key}} asked to keep {{steps.S28.output.count}} permissions flagged as over-privileged (access review {{inputs.campaign_key}}).</span></p><p class="BlinksTheme__paragraph"><span>Keep or revoke each one; a justification is required to keep it: </span><a href="{{steps.S29.output}}">{{steps.S29.output}}</a></p>'
                           - action: internal.Sleep
                             id: S33
                             name: Wait for Manager Review
