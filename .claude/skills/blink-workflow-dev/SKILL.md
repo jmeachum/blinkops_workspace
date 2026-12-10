@@ -61,13 +61,14 @@ only syncs). Never push unless asked.
    - Error handling, retries, timeouts, approvals, scaling concerns
    - Open questions and risks
    - How it will be created (see below) and how it will be verified
-4. **Save the plan to the workspaces directory** (see Plan file), then call ExitPlanMode for approval.
-   **Create nothing in Blink or in the playbook folder until the user approves.** The plan file is the only
-   thing written before approval.
+4. Write the plan in plan mode's plan file, then call ExitPlanMode for approval.
+   **Create nothing in Blink or in the repo until the user approves.**
 
 ### Plan file
 
-`workspaces/<ws-slug>/plans/<playbook-slug>.md`, starting with:
+Before approval the plan exists only in plan mode's own plan file (the workflow folder does not exist yet). After
+`create` and `pull`, copy it to the workflow's folder, `workspaces/<ws-slug>/playbooks/<slug>/plan.md`, where `<slug>`
+is the folder the sync tool created (derived from the Blink name; do not guess it). It starts with:
 
 ```
 # <Workflow name>
@@ -75,8 +76,7 @@ Status: proposed | approved | built
 Workspace: <ws-slug>   Branch: draft only
 ```
 
-Hand-written. The sync tool does not touch `plans/`. Plan mode may restrict writes to its own plan file; if so, write the
-plan there and copy it to `workspaces/<ws>/plans/` as the first action after approval, then say so.
+Hand-written. The sync tool never touches it. Set `Status: approved` when copying and `built` when done.
 
 ### Creating the new workflow (after plan approval)
 
@@ -89,8 +89,8 @@ so keep that first version a minimal skeleton and do the real development on the
 2. `uv run .claude/skills/blink-sync/blink_sync.py create <skeleton.yaml> --name "<Name>" [--tags ...] [--pack ID] --dry-run`,
    and show the result.
 3. Run it again with `--yes`. Note the new playbook id.
-4. `pull --playbook <id>` so the playbook lands in `workspaces/<ws>/playbooks/<slug>/`. Set the plan's status to
-   `built` (the file stays in `workspaces/<ws>/plans/`).
+4. `pull --playbook <id>` so the playbook lands in `workspaces/<ws>/playbooks/<slug>/`. Copy the plan to
+   `workspaces/<ws>/playbooks/<slug>/plan.md` (see Plan file) and commit it.
 5. Open a draft for it (the first `draft-save` creates the draft version from the plan's design) and continue with
    **Develop**. The published skeleton is never changed again by this skill.
 
