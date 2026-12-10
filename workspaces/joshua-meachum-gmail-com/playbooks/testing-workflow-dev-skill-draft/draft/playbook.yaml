@@ -1,6 +1,6 @@
 name: Testing workflow-dev-skill draft
 automation_type: on_demand
-desc: Tests the blink-workflow-dev skill. Prints "This worked" from a Python package in this repo.
+desc: Tests the blink-workflow-dev skill. Installs a package from this repo with Pip Install (pinned to a commit SHA) and prints "This worked" from Run Python.
 steps: []
 workflow:
   - section: Steps
