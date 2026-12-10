@@ -580,3 +580,37 @@ workflow:
             ========================================
             Review Complete - Audit log stored for compliance
             ========================================
+      - action: internal.new_dynamic_web_form
+        id: S47
+        name: New Web Form from JSON
+        inputs:
+          access_control: Anyone in this tenant
+          cta: Submit
+          theme: Dark
+      - action: internal.Sleep
+        id: S48
+        inputs:
+          Mode: Web Form Response
+          WebFormTimeoutUnit: Hours
+      - action: core.emailV2
+        id: S49
+        name: Send Email via Blink
+        inputs:
+          content_field_type: Regular Text
+          contentType: text/plain
+      - action: tables.GetRecordsV3
+        id: S50
+        name: Get Records
+        inputs:
+          output_format: JSON
+          query_method: By Condition
+          sort: Ascending
+      - action: tables.CreateOrUpdateRecords
+        id: S52
+        name: Create Or Update Records (In Bulk)
+      - action: automations.1b8a4132-7aaa-4b53-ba10-0ce3e8e2013a
+        id: S53
+        name: Testing workflow-dev-skill
+        configuration:
+          run_async: true
+          subflow_future_schedule_time: '{{ Now() }}'
