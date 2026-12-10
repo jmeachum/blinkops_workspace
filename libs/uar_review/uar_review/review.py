@@ -15,6 +15,7 @@ Forms use the JSON schema of Blink's "New Web Form from JSON" action. Field keys
 
 from __future__ import annotations
 
+from html import escape
 from typing import Any
 
 from .util import add_hours, iso, parse_time, plain
@@ -50,10 +51,30 @@ def _sorted(items: list[dict]) -> list[dict]:
                                         i.get("system", ""), i.get("permission_name", "")))
 
 
-def item_label(i: dict) -> str:
-    flag = "⚠ " if i.get("over_privileged") else ""
-    return (f"{flag}[{i.get('risk_level', '')}] {i.get('system', '')} · {i.get('permission_name', '')} — "
-            f"{i.get('scope', '')} · {i.get('permission_type', '')} via {i.get('granted_via', '')}")
+def item_label(i: dict, n: int | None = None) -> str:
+    """Short form label: ``#3 ⚠ HIGH · AWS · AmazonEC2FullAccess``. The details go in ``details_html``."""
+    parts = [f"#{n}" if n is not None else "", "⚠" if i.get("over_privileged") else "",
+             " · ".join(str(x) for x in (i.get("risk_level"), i.get("system"), i.get("permission_name")) if x)]
+    return " ".join(p for p in parts if p)
+
+
+_CELL = "border:1px solid #d0d7de;padding:6px 8px;text-align:left;vertical-align:top"
+
+
+def details_html(numbered: list[tuple[int, dict]], reason: bool = False) -> str:
+    """The numbered permissions as an HTML table for the email, matching the ``#n`` form labels.
+    ``reason`` adds the over-privileged reason column (manager email)."""
+    cols = ["#", "Risk", "System", "Permission", "Scope", "Type", "Granted via"] + (["Why flagged"] if reason else [])
+    head = "".join(f'<th style="{_CELL};background:#f6f8fa">{c}</th>' for c in cols)
+    body = []
+    for n, i in numbered:
+        cells = [f"{n}{' ⚠' if i.get('over_privileged') else ''}", i.get("risk_level"), i.get("system"),
+                 i.get("permission_name"), i.get("scope"), i.get("permission_type"), i.get("granted_via")]
+        if reason:
+            cells.append(i.get("over_privileged_reason"))
+        body.append("<tr>" + "".join(f'<td style="{_CELL}">{escape(str(c or ""))}</td>' for c in cells) + "</tr>")
+    return (f'<table style="border-collapse:collapse;font-size:13px"><thead><tr>{head}</tr></thead>'
+            f"<tbody>{''.join(body)}</tbody></table>")
 
 
 def _field(display_name: str, ftype: str, index: int, required: bool, options: list[str] | None = None,
@@ -76,12 +97,13 @@ def _field(display_name: str, ftype: str, index: int, required: bool, options: l
 
 def user_form(items: list[dict], user_name: str = "", campaign_key: str = "") -> dict:
     """A required Keep/Revoke field for every open item, over-privileged and riskiest first."""
-    form, field_map = {}, {}
+    form, field_map, numbered = {}, {}, []
     for n, it in enumerate(_sorted(user_open(items)), 1):
         key = f"p{n:03d}"
-        form[key] = _field(item_label(it), "single-select", n, True, list(CHOICES),
+        form[key] = _field(item_label(it, n), "single-select", n, True, list(CHOICES),
                            placeholder="Keep or Revoke")
         field_map[key] = it["item_key"]
+        numbered.append((n, it))
     flagged = sum(1 for it in user_open(items) if it.get("over_privileged"))
     return {
         "form": form,
@@ -90,19 +112,21 @@ def user_form(items: list[dict], user_name: str = "", campaign_key: str = "") ->
         "header": f"Access review {campaign_key}: {user_name}".strip(),
         "description": (f"Decide for each permission whether you still need it. {flagged} marked ⚠ are flagged "
                         "as over-privileged: if you keep them, your manager reviews them."),
+        "table_html": details_html(numbered),
     }
 
 
 def manager_form(items: list[dict], user_name: str = "", campaign_key: str = "") -> dict:
     """For each over-privileged item the user kept: Keep/Revoke plus a justification (needed to keep)."""
-    form, field_map = {}, {}
+    form, field_map, numbered = {}, {}, []
     for n, it in enumerate(_sorted(manager_open(items)), 1):
         key = f"m{n:03d}"
-        form[key] = _field(item_label(it), "single-select", 2 * n - 1, True, list(CHOICES),
+        form[key] = _field(item_label(it, n), "single-select", 2 * n - 1, True, list(CHOICES),
                            placeholder="Keep or Revoke")
-        form[f"{key}_justification"] = _field("Justification (required to keep)", "text", 2 * n, False,
+        form[f"{key}_justification"] = _field(f"#{n} justification (required to keep)", "text", 2 * n, False,
                                               placeholder=it.get("over_privileged_reason") or "Why is this needed?")
         field_map[key] = it["item_key"]
+        numbered.append((n, it))
     return {
         "form": form,
         "field_map": field_map,
@@ -110,6 +134,7 @@ def manager_form(items: list[dict], user_name: str = "", campaign_key: str = "")
         "header": f"Manager access review {campaign_key}: {user_name}".strip(),
         "description": ("These permissions are flagged as over-privileged and the user asked to keep them. "
                         "Keep or revoke each one; a justification is required to keep it."),
+        "table_html": details_html(numbered, reason=True),
     }
 
 

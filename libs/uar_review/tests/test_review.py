@@ -28,9 +28,32 @@ def test_user_form_lists_every_open_item_flagged_first(items):
     assert first["type"] == "single-select" and first["required"] is True
     assert first["options"] == ["Keep", "Revoke"] and first["options_type"] == "static"
     assert first["enforce_connection_types"] is None
-    assert first["display_name"].startswith("⚠ [HIGH]")
-    assert sum(v["display_name"].startswith("⚠") for v in f["form"].values()) == 8
+    assert first["display_name"].startswith("#1 ⚠ HIGH · ")
+    assert sum("⚠" in v["display_name"] for v in f["form"].values()) == 8
+    assert all(len(v["display_name"]) <= 80 for v in f["form"].values())
     assert "8 marked" in f["description"] and f["header"] == "Access review 2026-Q4: Emma Wilson"
+
+
+def test_details_table_numbers_match_form_labels(items):
+    f = review.user_form(items, "Emma Wilson", "2026-Q4")
+    html = f["table_html"]
+    assert html.startswith("<table") and html.count("<tr>") == 19  # header + 18 rows
+    first = f["form"]["p001"]["display_name"]
+    assert ">1 ⚠</td>" in html and first.split(" · ")[-1] in html
+    assert "Why flagged" not in html
+
+
+def test_details_table_escapes_html():
+    html = review.details_html([(1, {"permission_name": "<script>x</script>", "scope": "a&b"})])
+    assert "<script>" not in html and "&lt;script&gt;" in html and "a&amp;b" in html
+
+
+def test_manager_table_adds_reason(items):
+    f = review.user_form(items)
+    out = review.apply_user_review(items, answer_all(f, "Keep"), f["field_map"], RK, LATER)
+    m = review.manager_form(out["items"])
+    assert "Why flagged" in m["table_html"] and m["table_html"].count("<tr>") == 9
+    assert m["form"]["m001_justification"]["display_name"] == "#1 justification (required to keep)"
 
 
 def test_user_keeps_everything_sends_flagged_to_manager(items):
