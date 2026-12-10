@@ -145,6 +145,27 @@ def test_create_posts_table_then_fields_in_order(api, monkeypatch, capsys):
     assert json.loads(capsys.readouterr().out) == {"table": "test_table", "fields": ["Text", "Second Number"]}
 
 
+@pytest.mark.parametrize(
+    ("flags", "options"),
+    [
+        ([], ["with_default_fields", "with_default_records"]),
+        (["--no-defaults"], []),
+        (["--no-default-fields"], ["with_default_records"]),
+        (["--no-default-records"], ["with_default_fields"]),
+        (["--no-default-fields", "--no-default-records"], []),
+    ],
+)
+def test_default_options(api, monkeypatch, flags, options):
+    run(monkeypatch, "--yes", "create", "T", *flags)
+    assert api[0][2]["body"]["options"] == options
+
+
+def test_no_defaults_with_fields_creates_them_in_order(api, monkeypatch):
+    run(monkeypatch, "--yes", "create", "T", "--no-defaults", "--field", "Name:text", "--field", "Number:number")
+    assert api[0][2]["body"]["options"] == []
+    assert [c[2]["body"]["display_name"] for c in api[1:]] == ["Name", "Number"]
+
+
 def test_field_name_may_contain_colons(api, monkeypatch):
     run(monkeypatch, "--yes", "create", "T", "--field", "Ratio: a:b:number")
     assert api[1][2]["body"]["display_name"] == "Ratio: a:b"
