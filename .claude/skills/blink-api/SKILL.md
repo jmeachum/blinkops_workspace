@@ -94,10 +94,10 @@ recorded from the browser's network tab (2026-12-09), so they can change without
 - `playbook` is the **whole YAML document as one string**, not a diff.
 - **Save response:** `branch: "draft"`, an integer `version_id`, `source: "autosave"`, `state: "active_edit"`, `is_published: false`. Its `Playbook` object is empty, so `GET .../draft` afterwards to read back what was stored.
 - **`{version_uuid}`** is the draft's `playbook_version_id` from `GET .../draft`. A save in place keeps it and keeps the integer `version_id`.
-- **`generation_id`** is the draft's `playbook_version_generation_id` from `GET .../draft`. A save returns it incremented by one (2 sent, 3 back). Whether a stale value is rejected has not been tested.
+- **`generation_id`** is the draft's `playbook_version_generation_id` from `GET .../draft`. A save returns it incremented by one (2 sent, 3 back). A stale value is **rejected** (tested 2026-12-10, see below).
 - **Verified 2026-12-09 with `BLINK-API-KEY`** (not just the browser session): `validate` and `save` both returned 200. A save that added a line to a step's code was read back by `GET .../draft`, and `blink_sync.py pull --dry-run` listed it as `draft v15`. `version_id` stays the same across saves.
 - The `updated_at` in the save **response** is stale. Read the draft back for the stored value.
-- **Not tested:** whether a stale `generation_id` is rejected.
+- **Stale `generation_id` is rejected** (tested 2026-12-10 on a test playbook): saving unchanged YAML with `generation_id: 0` while the draft was at 1 returned `HTTP 400`, error code `PlaybookVersionInvalidVersion`, "Your changes cannot be saved because a newer version was created by you" (remediation: refresh, or the UI's Force Create). Nothing was written: the draft stayed at `generation_id` 1 and the version list was unchanged. `draft-save` always reads the current value first, so it only hits this if someone saves between its read and its write.
 - This **contradicts the limit in the repo's `CLAUDE.md`** ("the API cannot overwrite an existing playbook's YAML") for the draft branch. Treat the save route as a draft-only dev aid. Publishing is a separate step in the UI, and `pull` is still how changes get committed.
 
 Use the `draft-validate` and `draft-save` commands rather than hand-built `call`s:
