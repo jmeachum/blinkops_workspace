@@ -149,6 +149,10 @@ sets them:
 **Clean-up:** once UAR Workflow - Updated's draft is published, remove the two inputs from `S24` first and then
 from the subflow. The order matters, because the step cannot set inputs the subflow does not declare.
 
+The same applies to `enable_auto_revocation`. UAR Workflow - Updated draft v33 (`de3a318`) removed the
+auto-revocation steps, but the input stays declared, unused, while `S24` still sets it. Remove it from `S24`
+first, then from the subflow, at the same time as the other two.
+
 ## Still to confirm
 
 - Whether a run of the dispatcher actually fails while the warning shows, or whether only the editor complains.

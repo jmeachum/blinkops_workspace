@@ -17,17 +17,17 @@ permissions, 8 over-privileged), with the user and manager override emails set.
 | U2 | 2026-12-10 15:21 | v31 | User keeps all 18 → manager form lists only the 8 over-privileged items | `9c8e35fa-7f95-4349-8732-1db59bb0130c` | Pass. 10 items not flagged: manager "Not Required", final Keep. |
 | U3 | 2026-12-10 | v31 | Manager revokes 7 and keeps 1 **without** a justification → asked again for that item only; keeps it with a reason | `9c8e35fa-7f95-4349-8732-1db59bb0130c` | Pass. Second form listed only `acme-corp/infra-prod`. Final: 7 Revoke (remediation Pending), 1 Keep with justification. Review Complete, 0 open items. Found issues F1 and F2. |
 | U4 | 2026-12-10 15:38 | v31 | Campaign `2027-Q1`: user revokes all 8 HIGH (the over-privileged ones), keeps 7 MEDIUM and 3 LOW → no manager review | `5c568633-632f-4a3c-b062-9d6dd6349756` | Pass. Stage after user review: complete. No manager form; all 18 items manager "Not Required". |
+| U5 | 2026-12-10 15:50 | v32 | Campaign `2027-Q2`: user revokes 7 over-privileged items and keeps 1 (`acme-corp/infra-prod`); manager keeps it without a justification, is asked again, keeps it with one. Re-test of F1 and F2 | `638daf07-23b4-4521-b399-bc7325201761` | Pass. Review row `manager_attempts: 2`, status Complete, 0 open items. Print Summary shows the status, attempts, decision counts (final: Keep 11, Revoke 7; 7 awaiting revocation) and each over-privileged item with its justification. |
 
 Not tested yet:
 - A user form that times out (No Response) or a manager form that times out.
 - The manager asked three times without a justification (the item becomes No Response).
-- Automatic revocation (S42–S44; the removal actions are not implemented).
-- The fixes for F1 and F2 (draft v32).
 
 ## Issues found while testing
 
 | # | Found in | Issue | Status |
 |---|---|---|---|
-| F1 | U3 | `manager_attempts` on the review row stayed 1 after the manager form was sent twice. Each send wrote the count read at the start of the manager stage plus one. | Fixed in draft v32 (`309f4d2`): `4d3ecda` (lib), `c0cdda6` (package); S30 passes the attempt number. Not re-tested yet. |
-| F2 | U3 | The run summary (S46) stopped after the user stage. It showed nothing about the manager's decisions or the final status. | Fixed in draft v32 (`309f4d2`): S49–S51 read the final rows and build the summary. Not re-tested yet. |
+| F1 | U3 | `manager_attempts` on the review row stayed 1 after the manager form was sent twice. Each send wrote the count read at the start of the manager stage plus one. | Fixed in draft v32 (`309f4d2`): `4d3ecda` (lib), `c0cdda6` (package); S30 passes the attempt number. Verified in U5. |
+| F2 | U3 | The run summary (S46) stopped after the user stage. It showed nothing about the manager's decisions or the final status. | Fixed in draft v32 (`309f4d2`): S49–S51 read the final rows and build the summary. Verified in U5. |
 | F3 | Dispatcher | Subflow inputs: temporary `aws_region` and `user_name` inputs (added in v31) until this draft is published. | See [docs/bugs/sub_flow_input_required.md](../../../../docs/bugs/sub_flow_input_required.md). |
+| F4 | – | The auto-revocation steps (S42–S45) only printed a note; the removal actions were never built. | Removed in draft v33 (`de3a318`). The `enable_auto_revocation` input is kept, unused, for the reason in F3. Revoked items stay `remediation_status: Pending`. |
