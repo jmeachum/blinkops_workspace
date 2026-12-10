@@ -17,9 +17,18 @@ def test_refresh_builds_batches_from_the_mock(capsys):
     out = refresh(make_context(metadata={"start_time": START}), MOCK.read_text())
     assert json.loads(capsys.readouterr().out) == out
     assert out["campaign_key"] == "2026-Q4"
-    assert [b["table"] for b in out["batches"]] == ["uar_campaigns", "uar_identities", "uar_entitlements",
-                                                   "uar_reviews", "uar_review_items"]
     assert out["summary"]["items"] == 18
+    assert list(out["by_table"]) == ["uar_campaigns", "uar_identities", "uar_entitlements", "uar_reviews",
+                                     "uar_review_items"]
+    assert [len(b) for b in out["by_table"]["uar_review_items"]] == [18]
+    assert "campaign_key = '2026-Q4' AND final_decision = 'Pending'" in out["open_sql"]
+    assert out["reviews_sql"].endswith("WHERE campaign_key = '2026-Q4'")
+
+
+def test_refresh_quotes_the_campaign_key(capsys):
+    out = refresh(make_context(inputs={"campaign_key": "Q'4"}), MOCK.read_text())
+    capsys.readouterr()
+    assert "campaign_key = 'Q''4'" in out["open_sql"]
 
 
 def test_select_skips_waiting_forms(capsys):

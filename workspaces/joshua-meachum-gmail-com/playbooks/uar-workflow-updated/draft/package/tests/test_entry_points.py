@@ -68,3 +68,25 @@ def test_rows_shapes():
     assert rows({"records": [{"a": 1}]}) == [{"a": 1}]
     assert rows({"a": 1}) == [{"a": 1}]
     assert rows({}) == [] and rows(None) == [] and rows("[]") == []
+
+
+def test_queries_quote_values(capsys):
+    from uar_user_review import queries
+    out = queries(ctx(identity_key="o'brien@x.com"))
+    capsys.readouterr()
+    assert out["items_sql"] == "SELECT * FROM uar_review_items WHERE review_key = '2026-Q4|o''brien@x.com'"
+    assert out["review_sql"].startswith("SELECT * FROM uar_reviews WHERE review_key = ")
+
+
+def test_outputs_for_blink_actions(table, capsys):
+    from uar_user_review import manager_form
+    s = start(ctx(), table["reviews"], table["items"])
+    assert json.loads(s["form_json"]) == s["form"]
+    sent = form_sent(ctx(), {}, "user")
+    assert sent["records"] == [{k: v for k, v in sent.items() if k != "records"}]
+    assert sent["review_key"] == RK
+    u = after_user(ctx(), s["items"], {k: "Keep" for k in s["field_map"]}, s["field_map"])
+    assert u["review_records"] == [u["review"]] and u["has_updates"] is True
+    m = manager_form(ctx(), u["items"])
+    assert m["count"] == 8 and json.loads(m["form_json"]) == m["form"]
+    capsys.readouterr()

@@ -3,6 +3,11 @@
 The logic lives in the ``uar_review`` lib; these functions only take values from Blink's ``context`` and the
 outputs of earlier steps, call the lib, print the result as JSON (the step's output) and return it.
 
+Outputs meant for Blink actions:
+- ``*_sql``: queries for Get Records (SQL Query); values are quoted here, never in the YAML.
+- ``form_json``: the "New Web Form from JSON" schema as a string (``web_form_inputs``).
+- ``records`` / ``review_records`` / ``updates``: lists for Create or Update Records (In Bulk).
+
 Workflow inputs used: ``campaign_key``, ``identity_key``, ``review_window_hours`` (default 160).
 """
 
@@ -14,7 +19,7 @@ from typing import Any
 from uar_review import review as rv
 from uar_review.util import get, plain, rows
 
-__all__ = ["after_manager", "after_user", "form_sent", "rows", "start"]
+__all__ = ["after_manager", "after_user", "form_sent", "manager_form", "queries", "rows", "sql_text", "start"]
 
 DEFAULT_WINDOW_HOURS = 160
 
@@ -24,11 +29,28 @@ def _emit(result: dict) -> dict:
     return result
 
 
+def sql_text(value: Any) -> str:
+    """A SQL string literal: single quotes doubled."""
+    return "'" + str(value).replace("'", "''") + "'"
+
+
 def _review_key(context) -> str:
     ck, ik = get(context.inputs, "campaign_key", ""), get(context.inputs, "identity_key", "")
     if not ck or not ik:
         raise ValueError("inputs campaign_key and identity_key are required")
-    return f"{ck}|{str(ik).lower()}"
+    return f"{str(ck).strip()}|{str(ik).strip().lower()}"
+
+
+def queries(context) -> dict:
+    """SQL for this person's review row and review items."""
+    rk = sql_text(_review_key(context))
+    return _emit({"review_key": _review_key(context),
+                  "review_sql": f"SELECT * FROM uar_reviews WHERE review_key = {rk}",
+                  "items_sql": f"SELECT * FROM uar_review_items WHERE review_key = {rk}"})
+
+
+def _with_json(form: dict) -> dict:
+    return {**form, "form_json": json.dumps(form["form"])}
 
 
 def start(context, review_rows: Any, item_rows: Any) -> dict:
@@ -46,25 +68,36 @@ def start(context, review_rows: Any, item_rows: Any) -> dict:
     else:
         form = {"form": {}, "field_map": {}, "count": 0, "header": "", "description": ""}
     return _emit({"review_key": review_key, "stage": stage, "user_email": identity_key,
-                  "manager_email": manager_key, "review": review, "items": items, **form})
+                  "manager_email": manager_key, "review": review, "items": items, **_with_json(form)})
+
+
+def manager_form(context, items: Any) -> dict:
+    """The manager form for the items as they stand now (used again when a justification is missing)."""
+    campaign_key, _, identity_key = _review_key(context).partition("|")
+    return _emit(_with_json(rv.manager_form(rows(items), identity_key, campaign_key)))
 
 
 def form_sent(context, review: Any, stage: str) -> dict:
-    """Review row update when a form goes out (status, expiry, attempts)."""
+    """Review row update when a form goes out (status, expiry, attempts), as ``records`` for a bulk upsert."""
     hours = float(get(context.inputs, "review_window_hours", DEFAULT_WINDOW_HOURS) or DEFAULT_WINDOW_HOURS)
     execution_id = str(get(context.metadata, "execution_id", ""))
-    return _emit(rv.form_sent(plain(review), stage, window_hours=hours, execution_id=execution_id))
+    row = rv.form_sent(plain(review) or {"review_key": _review_key(context)}, stage, window_hours=hours,
+                       execution_id=execution_id)
+    return _emit({**row, "records": [row]})
 
 
 def after_user(context, items: Any, response: Any, field_map: Any, timed_out: Any = False) -> dict:
-    return _emit(rv.apply_user_review(rows(items), response, plain(field_map), _review_key(context),
-                                      timed_out=_truthy(timed_out)))
+    """An empty or missing response (the form timed out) records No Response."""
+    out = rv.apply_user_review(rows(items), response, plain(field_map), _review_key(context),
+                               timed_out=_truthy(timed_out))
+    return _emit({**out, "review_records": [out["review"]], "has_updates": bool(out["updates"])})
 
 
 def after_manager(context, items: Any, response: Any, field_map: Any, timed_out: Any = False,
                   attempt: Any = 1) -> dict:
-    return _emit(rv.apply_manager_review(rows(items), response, plain(field_map), _review_key(context),
-                                         timed_out=_truthy(timed_out), attempt=int(attempt or 1)))
+    out = rv.apply_manager_review(rows(items), response, plain(field_map), _review_key(context),
+                                  timed_out=_truthy(timed_out), attempt=int(attempt or 1))
+    return _emit({**out, "review_records": [out["review"]], "has_updates": bool(out["updates"])})
 
 
 def _truthy(v: Any) -> bool:

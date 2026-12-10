@@ -1,17 +1,26 @@
-"""Run Python entry points for "UAR Weekly Dispatcher". Logic is in the ``uar_review`` lib."""
+"""Run Python entry points for "UAR Weekly Dispatcher". Logic is in the ``uar_review`` lib.
+
+``refresh`` output for the workflow:
+- ``by_table``: {table: [batch, ...]}, each batch at most 1,000 records, for one bulk-upsert loop per table.
+- ``open_sql`` / ``reviews_sql``: Get Records (SQL Query) for this campaign's open items and review rows.
+"""
 
 from __future__ import annotations
 
 import json
 from typing import Any
 
-from uar_review import review, transform
-from uar_review.util import get, iso, quarter_key, rows
+from uar_review import review, schema, transform
+from uar_review.util import chunks, get, iso, quarter_key, rows
 
 
 def _emit(result: Any) -> Any:
     print(json.dumps(result))
     return result
+
+
+def sql_text(value: Any) -> str:
+    return "'" + str(value).replace("'", "''") + "'"
 
 
 def campaign_key(context) -> str:
@@ -21,8 +30,19 @@ def campaign_key(context) -> str:
 
 
 def refresh(context, collected: Any) -> dict:
-    """Records for the five UAR tables and their upsert batches (at most 1,000 records each)."""
-    return _emit(transform.build(collected, campaign_key(context), get(context.metadata, "start_time")))
+    """Records for the five UAR tables, batched per table, and the SQL for the selection step."""
+    key = campaign_key(context)
+    out = transform.build(collected, key, get(context.metadata, "start_time"))
+    ck = sql_text(key)
+    return _emit({
+        "campaign_key": key,
+        "summary": out["summary"],
+        "by_table": {t: chunks(out["tables"][t]) for t in schema.WRITE_ORDER},
+        "open_sql": ("SELECT DISTINCT review_key FROM uar_review_items "
+                     f"WHERE campaign_key = {ck} AND final_decision = 'Pending'"),
+        "reviews_sql": ("SELECT review_key, status, form_expires_at FROM uar_reviews "
+                        f"WHERE campaign_key = {ck}"),
+    })
 
 
 def select(context, open_rows: Any, review_rows: Any) -> dict:
