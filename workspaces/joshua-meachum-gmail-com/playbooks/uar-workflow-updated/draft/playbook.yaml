@@ -421,29 +421,6 @@ workflow:
                         id: S40
           - action: internal.ifFalseBranch
             id: S41
-      - action: internal.ifCondition
-        id: S42
-        name: Auto-Revocation Enabled?
-        inputs:
-          condition:
-            sentence:
-              - lvalue: '{{inputs.enable_auto_revocation}}'
-                op: Equals
-                rvalue: "true"
-        steps:
-          - action: internal.ifTrueBranch
-            id: S43
-            steps:
-              - action: internal.print
-                id: S44
-                name: Log Revocations
-                inputs:
-                  text: |-
-                    REVOCATIONS FOR {{steps.S3.output.review_key}}
-                    Items with final_decision = Revoke and remediation_status = Pending in uar_review_items.
-                    NOTE: the AWS, GitHub and Entra ID removal actions are not implemented yet.
-          - action: internal.ifFalseBranch
-            id: S45
       - action: tables.GetRecordsV3
         id: S49
         name: Get Review (Final)
