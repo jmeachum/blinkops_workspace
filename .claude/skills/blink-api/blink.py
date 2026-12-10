@@ -171,6 +171,8 @@ ENDPOINTS = [
         "/workspace/{ws_id}/playbooks/{id}/versions/{version_uuid}/save",
         "Save draft YAML (undocumented)",
     ),
+    ("POST", "/workspace/{ws_id}/playbooks/ui", "Create a playbook with no versions, as the UI does (undocumented)"),
+    ("POST", "/workspace/{ws_id}/playbooks/{id}/versions/new/save", "Save the first draft (undocumented)"),
 ]
 
 
@@ -411,6 +413,60 @@ def draft_save(args):
     print(json.dumps(saved, indent=2))
 
 
+def ui_stub_yaml(name):
+    return (
+        f"name: {json.dumps(name)}\ntype: Flow\nworkflow:\n  - section: Steps\n    steps: []\n"
+        'counting_steps: 0\ndesc: ""\ntags: []\nautomation_type: on_demand\n'
+    )
+
+
+def draft_create(args):
+    """Create a playbook the way the UI does: it starts with no versions, and the first save makes a draft.
+
+    Unlike the documented `POST .../playbooks`, this never creates a public version. Two calls:
+    POST .../playbooks/ui (stub YAML), then POST .../playbooks/{id}/versions/new/save (the real YAML).
+    """
+    yaml_text = read_local_file(args.file, "YAML file")
+    create_body = {
+        "name": args.name, "tags": args.tag or [], "icon": "", "inputs": {}, "runner": "",
+        "playbook": ui_stub_yaml(args.name),
+    }  # fmt: skip
+    if args.pack:
+        create_body["pack_id"] = args.pack
+    if args.dry_run:
+        request(args, "POST", "/workspace/{ws_id}/playbooks/ui", body=create_body)
+        request(
+            args, "POST", "/workspace/{ws_id}/playbooks/PLAYBOOK_ID/versions/new/save",
+            body={"playbook": yaml_text, "generation_id": 0},
+        )  # fmt: skip
+        return
+    if not args.yes:
+        die("draft-create makes a new playbook in the tenant; re-run with --yes (or --dry-run first)")
+    cfg = load_settings()
+    timeout = args.http_timeout or cfg.api_timeout
+    try:
+        created = api_call("POST", "/workspace/{ws_id}/playbooks/ui", args.ws, body=create_body, timeout=timeout)
+        pid = created["id"]
+        print(f"created playbook {args.name!r} id={pid} (no versions yet)", file=sys.stderr)
+        try:
+            api_call(
+                "POST", f"/workspace/{{ws_id}}/playbooks/{seg(pid)}/versions/new/save", args.ws,
+                body={"playbook": yaml_text, "generation_id": 0}, timeout=timeout,
+            )  # fmt: skip
+            draft = api_call(
+                "GET", f"/workspace/{{ws_id}}/playbooks/{seg(pid)}/draft", args.ws, timeout=timeout, retries=2
+            )
+        except BlinkError as e:
+            die(f"playbook {pid} was created but its first draft was not saved: {e}", 1)
+    except BlinkError as e:
+        die(str(e), 1)
+    except KeyError as e:
+        die(f"response has no {e.args[0]}: the editor API may have changed", 1)
+    if draft.get("branch") != "draft":
+        die(f"playbook {pid} was created but has no draft (got branch {draft.get('branch')!r})", 1)
+    print(json.dumps({"id": pid, "branch": "draft", "version_id": draft.get("version_id")}, indent=2))
+
+
 def rql(args, default_limit=None):
     q = load_json(args.q, "--q") if getattr(args, "q", None) else None
     if q is None and default_limit:
@@ -486,6 +542,16 @@ def main():
     s.add_argument("id", help="playbook id")
     s.add_argument("file", help="playbook YAML file, inside the current directory")
     s.add_argument("--yes", action="store_true", help="confirm overwriting the draft")
+
+    s = sp.add_parser(
+        "draft-create",
+        help="create a playbook as the UI does: draft only, no public version (editor route, undocumented)",
+    )
+    s.add_argument("name", help="playbook name")
+    s.add_argument("file", help="playbook YAML file, inside the current directory")
+    s.add_argument("--pack", help="pack id (the UI sends one; its Workflows pack id)")
+    s.add_argument("--tag", action="append", help="tag (repeatable)")
+    s.add_argument("--yes", action="store_true", help="confirm creating the playbook")
 
     s = sp.add_parser("playbook", help="get a playbook")
     s.add_argument("id")
@@ -568,6 +634,8 @@ def main():
         draft_validate(a)
     elif c == "draft-save":
         draft_save(a)
+    elif c == "draft-create":
+        draft_create(a)
     elif c == "playbook":
         request(a, "GET", f"/workspace/{{ws_id}}/playbooks/{seg(a.id)}")
     elif c == "run":

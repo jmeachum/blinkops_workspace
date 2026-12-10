@@ -48,6 +48,7 @@ python3 $B table <table> --q RQL                      # non case-mgmt tables (e.
 python3 $B connections | connection-types | roles
 python3 $B draft-validate <yaml-file>                 # check YAML with the editor's validate route, writes nothing
 python3 $B draft-save <playbook-id> <yaml-file> --yes # save YAML over the playbook's draft (see below)
+python3 $B draft-create <name> <yaml-file> --pack <id> --yes # create a playbook as the UI does: draft only
 python3 $B call METHOD PATH [--q RQL] [--data JSON|@file] [--param k=v]   # anything else
 ```
 
@@ -71,7 +72,7 @@ To track playbook YAML in this repo, use the `blink-sync` skill (`.claude/skills
 - `uv run .claude/skills/blink-sync/blink_sync.py pull` commits every new draft and public version, one commit per version, oldest first.
 - `status` reports unpublished work and checks the Pip Install lines.
 - `promote` copies `draft/package` to `public/package`.
-- `create` makes a new playbook, and it **publishes immediately**.
+- `create` makes a new playbook, and it **publishes immediately**. To get a draft-only playbook use `blink.py draft-create`.
 
 It reuses `api_call()` from `blink.py`, which returns parsed JSON and raises `BlinkError`. Pass `retries=N` to retry idempotent requests on 429, 5xx and network errors.
 
@@ -107,11 +108,13 @@ python3 $B call GET '/workspace/{ws_id}/playbooks/<pb_id>/draft'   # the `playbo
 python3 $B draft-validate pb.yaml                                  # empty output + exit 0 = valid
 python3 $B --dry-run draft-save <pb_id> pb.yaml                    # shows the request; sends nothing, not even the read
 python3 $B draft-save <pb_id> pb.yaml --yes                        # overwrites the draft
+python3 $B draft-create "Name" pb.yaml --pack <pack_id> --yes       # NEW playbook, draft only (no public version)
 uv run .claude/skills/blink-sync/blink_sync.py pull                # commits the new draft version
 ```
 
 - `draft-save` first reads `GET .../draft` to get `playbook_version_id` and `playbook_version_generation_id`, then saves with them. It stops if the playbook has no draft. It prints the save response without the empty `Playbook` object and the stale `updated_at`.
 - It refuses to run without `--yes`. Confirm with the user before using it.
+- **`draft-create`** copies what the UI does (recorded 2026-12-10): `POST .../playbooks/ui` makes the playbook with **no versions**, then `POST .../playbooks/{id}/versions/new/save` saves the first draft. Unlike the documented `POST .../playbooks`, it makes no public version. The `new/save` body (`{"playbook", "generation_id": 0}`) mirrors `draft-save` and is **not yet verified live**; the command reads `GET .../draft` afterwards and reports the playbook id if no draft exists.
 - The YAML file must be inside the current directory (see Gotchas). Delete it afterwards if it came from a real playbook.
 
 ## RQL (the `q` parameter)

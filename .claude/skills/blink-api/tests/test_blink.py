@@ -411,3 +411,39 @@ def test_cli_draft_commands_reject_files_outside_cwd(monkeypatch, tmp_path):
     with pytest.raises(SystemExit) as e:
         run_cli(monkeypatch, "draft-validate", "../x.yaml")
     assert e.value.code == 2
+
+
+def test_cli_draft_create_makes_the_playbook_then_saves_the_first_draft(monkeypatch, tmp_path, capsys):
+    write_yaml(tmp_path)
+    calls = fake_requests(
+        monkeypatch,
+        FakeResp(payload={"id": "pb9"}),
+        FakeResp(payload={"id": "uuid-1"}),
+        FakeResp(payload={"branch": "draft", "version_id": 1}),
+    )
+    run_cli(monkeypatch, "draft-create", "My PB", "pb.yaml", "--pack", "pk1", "--yes")
+    assert [c[0] for c in calls] == ["POST", "POST", "GET"]
+    assert calls[0][1].endswith("/workspace/ws1/playbooks/ui")
+    assert calls[0][2]["json"]["name"] == "My PB" and calls[0][2]["json"]["pack_id"] == "pk1"
+    assert calls[1][1].endswith("/playbooks/pb9/versions/new/save")
+    assert calls[1][2]["json"] == {"playbook": "name: X\n", "generation_id": 0}
+    assert json.loads(capsys.readouterr().out) == {"id": "pb9", "branch": "draft", "version_id": 1}
+
+
+def test_cli_draft_create_needs_yes_and_dry_run_sends_nothing(monkeypatch, tmp_path, capsys):
+    write_yaml(tmp_path)
+    calls = fake_requests(monkeypatch, FakeResp(payload={}))
+    with pytest.raises(SystemExit) as e:
+        run_cli(monkeypatch, "draft-create", "My PB", "pb.yaml")
+    assert e.value.code == 2 and calls == []
+    run_cli(monkeypatch, "--dry-run", "draft-create", "My PB", "pb.yaml")
+    out = capsys.readouterr().out
+    assert calls == [] and "/playbooks/ui" in out and "/versions/new/save" in out
+
+
+def test_cli_draft_create_reports_the_id_when_the_first_save_fails(monkeypatch, tmp_path, capsys):
+    write_yaml(tmp_path)
+    fake_requests(monkeypatch, FakeResp(payload={"id": "pb9"}), FakeResp(status=500, payload={"error": "x"}))
+    with pytest.raises(SystemExit):
+        run_cli(monkeypatch, "draft-create", "My PB", "pb.yaml", "--yes")
+    assert "pb9" in capsys.readouterr().err
