@@ -32,10 +32,10 @@ Until approval, the draft plan lives only in the plan-mode file.
 
 ## Build sequence (after approval)
 1. (Plan location) The plan lives in the workflow's own folder, `workspaces/joshua-meachum-gmail-com/playbooks/<slug>/plan.md`,
-   where `<slug>` is derived from the Blink name by the sync tool (expected `testing-workflow-dev-skill`; confirm after `pull`).
+   where `<slug>` is derived from the Blink name by the sync tool (actual: `testing-workflow-dev-skill-draft`).
    The folder only exists after step 3, so the plan is copied there right after `pull`, with `Status: approved`.
 2. Write a minimal skeleton YAML (name, on_demand, empty `workflow`) in the scratchpad; `draft-validate` it.
-3. `blink_sync.py create <skeleton> --name "Testing workflow-dev-skill" --dry-run`, then `--yes` (publishes the skeleton only; `create` also runs `pull`). Then copy the plan to `playbooks/<slug>/plan.md` and commit.
+3. DONE: `blink.py draft-create "Testing workflow-dev-skill draft" <skeleton> --pack <id> --yes` made the playbook with a draft only (no public version); then `pull`, and this plan was copied here.
 4. Add `draft/package/` + tests; `uv run pytest`, `uv run ruff check .`; commit it.
 5. Pin: the Pip Install line needs a pushed SHA or tag that contains the package. Ask the user to push the branch (or tell me to), then use that SHA.
 6. Write the full draft YAML (S1, S2) in the scratchpad; `draft-validate`; `draft-save --dry-run`; confirm with user; `draft-save --yes`; `pull`.
