@@ -1,17 +1,11 @@
 # Review: UAR Workflow - Updated (draft)
 
 - Playbook: `uar-workflow-updated`, id `78f1875e-4639-48ba-a241-3897e067221c`, on_demand, 45 steps
-- Branch reviewed: `draft`, Blink version 35
+- Branch reviewed: `draft`, Blink version 36
 - Recorded runs: 36 executions, observed 2026-12-10T19:38:15Z
 - Compared with: workspaces/joshua-meachum-gmail-com/playbooks/uar-workflow-updated/public
 
-**0 error(s), 1 warning(s), 7 info**, 5 suppressed
-
-## Warn
-
-| Step | Rule | Category | Finding | Fix |
-|---|---|---|---|---|
-| S25 Manager Review (asked again when a justification is missing) | **NEW** `EH-LOOP-EMPTY` | error-handling | items `{{steps.S21.output.manager_attempts}}` has no fallback; an empty or missing list failed a loop with TemplateEngineEmptyEvaluationErr (observed). | Use {{value_or_default(<expr>, [])}} or check len() in a condition first. |
+**0 error(s), 0 warning(s), 7 info**, 5 suppressed
 
 ## Info
 
