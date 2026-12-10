@@ -63,7 +63,7 @@ workflow:
         id: S5
         name: Upsert Campaigns (batches of 1,000)
         inputs:
-          items: '{{steps.S4.output.by_table.uar_campaigns}}'
+          items: '{{value_or_default(steps.S4.output.by_table.uar_campaigns, [])}}'
         steps:
           - action: tables.CreateOrUpdateRecords
             id: S10
@@ -84,7 +84,7 @@ workflow:
         id: S6
         name: Upsert Identities (batches of 1,000)
         inputs:
-          items: '{{steps.S4.output.by_table.uar_identities}}'
+          items: '{{value_or_default(steps.S4.output.by_table.uar_identities, [])}}'
         steps:
           - action: tables.CreateOrUpdateRecords
             id: S11
@@ -105,7 +105,7 @@ workflow:
         id: S7
         name: Upsert Entitlements (batches of 1,000)
         inputs:
-          items: '{{steps.S4.output.by_table.uar_entitlements}}'
+          items: '{{value_or_default(steps.S4.output.by_table.uar_entitlements, [])}}'
         steps:
           - action: tables.CreateOrUpdateRecords
             id: S12
@@ -126,7 +126,7 @@ workflow:
         id: S8
         name: Upsert Reviews (batches of 1,000)
         inputs:
-          items: '{{steps.S4.output.by_table.uar_reviews}}'
+          items: '{{value_or_default(steps.S4.output.by_table.uar_reviews, [])}}'
         steps:
           - action: tables.CreateOrUpdateRecords
             id: S13
@@ -147,7 +147,7 @@ workflow:
         id: S9
         name: Upsert Review Items (batches of 1,000)
         inputs:
-          items: '{{steps.S4.output.by_table.uar_review_items}}'
+          items: '{{value_or_default(steps.S4.output.by_table.uar_review_items, [])}}'
         steps:
           - action: tables.CreateOrUpdateRecords
             id: S14
@@ -167,6 +167,12 @@ workflow:
       - action: tables.GetRecordsV3
         id: S20
         name: Get Reviews With Open Items
+        retry: true
+        max_retries: 3
+        retry_status_codes:
+          - "429"
+          - 500-599
+        interval_type: exponential
         inputs:
           auto_pagination: false
           ci: false
@@ -179,6 +185,12 @@ workflow:
       - action: tables.GetRecordsV3
         id: S21
         name: Get Review Status
+        retry: true
+        max_retries: 3
+        retry_status_codes:
+          - "429"
+          - 500-599
+        interval_type: exponential
         inputs:
           auto_pagination: false
           ci: false
@@ -202,7 +214,7 @@ workflow:
         id: S23
         name: Start a Review per User
         inputs:
-          items: '{{steps.S22.output.reviews}}'
+          items: '{{value_or_default(steps.S22.output.reviews, [])}}'
         steps:
           - action: automations.78f1875e-4639-48ba-a241-3897e067221c
             id: S24
