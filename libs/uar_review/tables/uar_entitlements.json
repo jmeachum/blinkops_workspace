@@ -1,0 +1,78 @@
+[
+  {
+    "name": "Entitlement Key",
+    "type": "text",
+    "attributes": {
+      "is_unique": true
+    }
+  },
+  {
+    "name": "System",
+    "type": "single-select",
+    "attributes": {
+      "options": [
+        "AWS",
+        "GitHub",
+        "Entra ID"
+      ],
+      "options_order": "manual"
+    }
+  },
+  {
+    "name": "Scope",
+    "type": "text",
+    "attributes": {}
+  },
+  {
+    "name": "Permission Type",
+    "type": "single-select",
+    "attributes": {
+      "options": [
+        "AWS IAM Policy",
+        "AWS IAM Inline Policy",
+        "AWS Identity Center Permission Set",
+        "GitHub Org Role",
+        "GitHub Team",
+        "GitHub Repository",
+        "Entra Group",
+        "Entra Directory Role",
+        "Entra App Role"
+      ],
+      "options_order": "manual"
+    }
+  },
+  {
+    "name": "Permission Name",
+    "type": "text",
+    "attributes": {}
+  },
+  {
+    "name": "Resource Identifier",
+    "type": "text",
+    "attributes": {}
+  },
+  {
+    "name": "Access Level",
+    "type": "text",
+    "attributes": {}
+  },
+  {
+    "name": "Risk Level",
+    "type": "single-select",
+    "attributes": {
+      "options": [
+        "HIGH",
+        "MEDIUM",
+        "LOW"
+      ],
+      "options_order": "manual"
+    }
+  },
+  {
+    "name": "Last Seen At",
+    "type": "date",
+    "attributes": {
+      "include_time": true
+    }
+  }
+]

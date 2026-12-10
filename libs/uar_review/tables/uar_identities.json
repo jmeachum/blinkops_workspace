@@ -1,0 +1,61 @@
+[
+  {
+    "name": "Identity Key",
+    "type": "text",
+    "attributes": {
+      "is_unique": true
+    }
+  },
+  {
+    "name": "Display Name",
+    "type": "text",
+    "attributes": {}
+  },
+  {
+    "name": "Job Title",
+    "type": "text",
+    "attributes": {}
+  },
+  {
+    "name": "Department",
+    "type": "text",
+    "attributes": {}
+  },
+  {
+    "name": "Account Enabled",
+    "type": "checkbox",
+    "attributes": {}
+  },
+  {
+    "name": "Manager Key",
+    "type": "text",
+    "attributes": {}
+  },
+  {
+    "name": "Manager Display Name",
+    "type": "text",
+    "attributes": {}
+  },
+  {
+    "name": "AWS Principal",
+    "type": "text",
+    "attributes": {}
+  },
+  {
+    "name": "GitHub Login",
+    "type": "text",
+    "attributes": {}
+  },
+  {
+    "name": "Entra Object Id",
+    "type": "text",
+    "attributes": {}
+  },
+  {
+    "name": "Last Seen At",
+    "type": "date",
+    "attributes": {
+      "include_time": true
+    }
+  }
+]

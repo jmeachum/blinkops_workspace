@@ -1,0 +1,45 @@
+[
+  {
+    "name": "Campaign Key",
+    "type": "text",
+    "attributes": {
+      "is_unique": true
+    }
+  },
+  {
+    "name": "Campaign Name",
+    "type": "text",
+    "attributes": {}
+  },
+  {
+    "name": "Started At",
+    "type": "date",
+    "attributes": {
+      "include_time": true
+    }
+  },
+  {
+    "name": "Status",
+    "type": "single-select",
+    "attributes": {
+      "options": [
+        "Open",
+        "Closed"
+      ],
+      "options_order": "manual",
+      "default_value": "Open"
+    }
+  },
+  {
+    "name": "Systems",
+    "type": "multi-select",
+    "attributes": {
+      "options": [
+        "AWS",
+        "GitHub",
+        "Entra ID"
+      ],
+      "options_order": "manual"
+    }
+  }
+]

@@ -1,0 +1,274 @@
+"""One person's review: which stage it is in, the web forms, and what an answer (or a timeout) changes.
+
+Stages, driven by the person's items in ``uar_review_items``:
+- ``user``:     some item has ``user_decision`` Pending or No Response -> the user form lists those items.
+- ``manager``:  some over-privileged item the user kept is not decided by the manager -> the manager form.
+- ``complete``: nothing left to ask.
+
+A form that times out records ``No Response`` and the run stops; the weekly dispatcher starts it again.
+The manager is asked only about over-privileged items the user kept, and must justify each one they keep;
+a Keep without a justification is sent back (up to ``max_attempts`` times in one run).
+
+Forms use the JSON schema of Blink's "New Web Form from JSON" action. Field keys are ``p001``/``m001``; the
+``field_map`` returned with each form maps them back to ``item_key``.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from .util import add_hours, iso, parse_time, plain
+
+OPEN = ("Pending", "No Response")
+CHOICES = ("Keep", "Revoke")
+_RISK_ORDER = {"HIGH": 0, "MEDIUM": 1, "LOW": 2}
+
+
+def user_open(items: list[dict]) -> list[dict]:
+    return [i for i in items if (i.get("user_decision") or "Pending") in OPEN]
+
+
+def manager_open(items: list[dict]) -> list[dict]:
+    return [i for i in items
+            if i.get("manager_review_required") and (i.get("manager_decision") or "Pending") in OPEN]
+
+
+def items_open(items: list[dict]) -> int:
+    return sum((i.get("final_decision") or "Pending") == "Pending" for i in items)
+
+
+def next_stage(items: list[dict]) -> str:
+    if user_open(items):
+        return "user"
+    if manager_open(items):
+        return "manager"
+    return "complete"
+
+
+def _sorted(items: list[dict]) -> list[dict]:
+    return sorted(items, key=lambda i: (not i.get("over_privileged"), _RISK_ORDER.get(i.get("risk_level"), 3),
+                                        i.get("system", ""), i.get("permission_name", "")))
+
+
+def item_label(i: dict) -> str:
+    flag = "⚠ " if i.get("over_privileged") else ""
+    return (f"{flag}[{i.get('risk_level', '')}] {i.get('system', '')} · {i.get('permission_name', '')} — "
+            f"{i.get('scope', '')} · {i.get('permission_type', '')} via {i.get('granted_via', '')}")
+
+
+def _field(display_name: str, ftype: str, index: int, required: bool, options: list[str] | None = None,
+           placeholder: str = "") -> dict:
+    return {
+        "required": required,
+        "type": ftype,
+        "default": "",
+        "placeholder": placeholder,
+        "options": options or [],
+        "display_name": display_name,
+        "options_type": "static" if options else "",
+        "allow_free_text": False,
+        "free_text_regex": "",
+        "index": index,
+        "filtering_field": "",
+        "enforce_connection_types": None,
+    }
+
+
+def user_form(items: list[dict], user_name: str = "", campaign_key: str = "") -> dict:
+    """A required Keep/Revoke field for every open item, over-privileged and riskiest first."""
+    form, field_map = {}, {}
+    for n, it in enumerate(_sorted(user_open(items)), 1):
+        key = f"p{n:03d}"
+        form[key] = _field(item_label(it), "single-select", n, True, list(CHOICES),
+                           placeholder="Keep or Revoke")
+        field_map[key] = it["item_key"]
+    flagged = sum(1 for it in user_open(items) if it.get("over_privileged"))
+    return {
+        "form": form,
+        "field_map": field_map,
+        "count": len(field_map),
+        "header": f"Access review {campaign_key}: {user_name}".strip(),
+        "description": (f"Decide for each permission whether you still need it. {flagged} marked ⚠ are flagged "
+                        "as over-privileged: if you keep them, your manager reviews them."),
+    }
+
+
+def manager_form(items: list[dict], user_name: str = "", campaign_key: str = "") -> dict:
+    """For each over-privileged item the user kept: Keep/Revoke plus a justification (needed to keep)."""
+    form, field_map = {}, {}
+    for n, it in enumerate(_sorted(manager_open(items)), 1):
+        key = f"m{n:03d}"
+        form[key] = _field(item_label(it), "single-select", 2 * n - 1, True, list(CHOICES),
+                           placeholder="Keep or Revoke")
+        form[f"{key}_justification"] = _field("Justification (required to keep)", "text", 2 * n, False,
+                                              placeholder=it.get("over_privileged_reason") or "Why is this needed?")
+        field_map[key] = it["item_key"]
+    return {
+        "form": form,
+        "field_map": field_map,
+        "count": len(field_map),
+        "header": f"Manager access review {campaign_key}: {user_name}".strip(),
+        "description": ("These permissions are flagged as over-privileged and the user asked to keep them. "
+                        "Keep or revoke each one; a justification is required to keep it."),
+    }
+
+
+def answers(response: Any, field_map: dict) -> dict:
+    """The submitted values keyed by form field, from whatever shape the web form response takes."""
+    keys = set(field_map)
+
+    def find(o: Any) -> dict | None:
+        if isinstance(o, dict):
+            if keys & set(o):
+                return o
+            for v in o.values():
+                if (found := find(v)) is not None:
+                    return found
+        elif isinstance(o, list):
+            if o and all(isinstance(x, dict) and "name" in x and "value" in x for x in o):
+                d = {x["name"]: x["value"] for x in o}
+                if keys & set(d):
+                    return d
+            for v in o:
+                if (found := find(v)) is not None:
+                    return found
+        return None
+
+    return find(plain(response)) or {}
+
+
+def _choice(v: Any) -> str | None:
+    if isinstance(v, list):
+        v = v[0] if v else None
+    if isinstance(v, dict):
+        v = v.get("value") or v.get("label")
+    s = str(v or "").strip().lower()
+    return next((c for c in CHOICES if c.lower() == s), None)
+
+
+def _text(v: Any) -> str:
+    if isinstance(v, list):
+        v = " ".join(str(x) for x in v)
+    return str(v or "").strip()
+
+
+def _merge(items: list[dict], updates: list[dict]) -> list[dict]:
+    by_key = {u["item_key"]: u for u in updates}
+    return [{**i, **by_key.get(i["item_key"], {})} for i in items]
+
+
+def apply_user_review(items: list[dict], response: Any, field_map: dict, review_key: str, now: Any = None,
+                      timed_out: bool = False) -> dict:
+    """Record the user's answers; unanswered items become No Response. Returns item updates (uniform
+    columns, for a bulk upsert keyed by item_key), the review row update, the next stage and whether to stop."""
+    now = iso(now)
+    got = {} if timed_out else answers(response, field_map)
+    by_key = {i["item_key"]: i for i in items}
+    updates = []
+    for fkey, ikey in field_map.items():
+        it = by_key.get(ikey)
+        if it is None:
+            continue
+        choice = _choice(got.get(fkey))
+        if choice:
+            review = bool(it.get("over_privileged")) and choice == "Keep"
+            upd = {"user_decision": choice, "manager_review_required": review,
+                   "manager_decision": "Pending" if review else "Not Required",
+                   "final_decision": "Pending" if review else choice,
+                   "remediation_status": "Pending" if (not review and choice == "Revoke") else "Not Required"}
+        else:
+            upd = {"user_decision": "No Response", "manager_review_required": False,
+                   "manager_decision": it.get("manager_decision") or "Pending", "final_decision": "Pending",
+                   "remediation_status": "Not Required"}
+        updates.append({"item_key": ikey, "user_decided_at": now, **upd})
+    new_items = _merge(items, updates)
+    responded = any(_choice(got.get(k)) for k in field_map)
+    stage = next_stage(new_items)
+    if not responded:
+        status = "User No Response"
+    else:
+        status = {"user": "User No Response", "manager": "Awaiting Manager", "complete": "Complete"}[stage]
+    review = {"review_key": review_key, "status": status, "items_open": items_open(new_items)}
+    if responded:
+        review["user_responded_at"] = now
+    return {"items": new_items, "updates": updates, "review": review, "stage": stage,
+            "stop": stage != "manager" or not responded}
+
+
+def apply_manager_review(items: list[dict], response: Any, field_map: dict, review_key: str, now: Any = None,
+                         timed_out: bool = False, attempt: int = 1, max_attempts: int = 3) -> dict:
+    """Record the manager's answers. Keep without a justification is not recorded: those items are returned
+    in ``missing_justification`` and ``resend`` is true until ``max_attempts``, after which they are
+    No Response. A timeout or an empty response makes every item No Response."""
+    now = iso(now)
+    got = {} if timed_out else answers(response, field_map)
+    by_key = {i["item_key"]: i for i in items}
+    updates, missing = [], []
+    for fkey, ikey in field_map.items():
+        it = by_key.get(ikey)
+        if it is None:
+            continue
+        choice = _choice(got.get(fkey))
+        why = _text(got.get(f"{fkey}_justification"))
+        if choice == "Revoke":
+            upd = {"manager_decision": "Revoke", "manager_justification": why, "final_decision": "Revoke",
+                   "remediation_status": "Pending"}
+        elif choice == "Keep" and why:
+            upd = {"manager_decision": "Keep", "manager_justification": why, "final_decision": "Keep",
+                   "remediation_status": "Not Required"}
+        elif choice == "Keep" and attempt < max_attempts:
+            missing.append(ikey)
+            continue
+        else:
+            upd = {"manager_decision": "No Response", "manager_justification": it.get("manager_justification") or "",
+                   "final_decision": "Pending", "remediation_status": "Not Required"}
+        updates.append({"item_key": ikey, "manager_decided_at": now, **upd})
+    new_items = _merge(items, updates)
+    responded = any(_choice(got.get(k)) for k in field_map)
+    resend = bool(missing)
+    stage = next_stage(new_items)
+    if stage == "complete":
+        status = "Complete"
+    elif resend:
+        status = "Awaiting Manager"
+    else:
+        status = "Manager No Response"
+    review = {"review_key": review_key, "status": status, "items_open": items_open(new_items)}
+    if responded:
+        review["manager_responded_at"] = now
+    return {"items": new_items, "updates": updates, "review": review, "stage": stage, "resend": resend,
+            "missing_justification": missing, "stop": not resend}
+
+
+def form_sent(review: dict, stage: str, now: Any = None, window_hours: float = 160,
+              execution_id: str = "") -> dict:
+    """The review row update when a form goes out: status, expiry and attempt count."""
+    now = iso(now)
+    who = "user" if stage == "user" else "manager"
+    return {
+        "review_key": review["review_key"],
+        "status": "Awaiting User" if who == "user" else "Awaiting Manager",
+        "form_expires_at": add_hours(now, window_hours),
+        f"{who}_form_sent_at": now,
+        f"{who}_attempts": int(review.get(f"{who}_attempts") or 0) + 1,
+        "last_execution_id": execution_id,
+    }
+
+
+def select_reviews(open_rows: Any, review_rows: Any, now: Any = None) -> list[dict]:
+    """Reviews the dispatcher should (re)start: those with an open item (final_decision Pending), minus
+    those whose form is still waiting for an answer (status Awaiting * and not yet expired)."""
+    t = parse_time(iso(now))
+    open_keys = sorted({r["review_key"] for r in plain(open_rows) or [] if r.get("review_key")})
+    active = set()
+    for r in plain(review_rows) or []:
+        exp = parse_time(r.get("form_expires_at"))
+        if (r.get("status") or "").startswith("Awaiting") and exp and t and exp > t:
+            active.add(r.get("review_key"))
+    out = []
+    for key in open_keys:
+        if key in active:
+            continue
+        campaign_key, _, identity_key = key.partition("|")
+        out.append({"review_key": key, "campaign_key": campaign_key, "identity_key": identity_key})
+    return out
