@@ -143,7 +143,7 @@ Changed the playbook description of "Testing workflow-dev-skill draft" and saved
 
 Not tested: publishing, anything on the public branch, and a run of the workflow after the description change.
 
-## 14. This file
+## 14. Capture the prompts with more testing detail
 
 > /capture-session-prompts and include more detail about what was tested
 
@@ -154,3 +154,9 @@ Created this file, named and laid out like the others, with a "What was tested" 
 > Test a stale genearation_id
 
 Sent a save of unchanged YAML with `generation_id: 0` to the test playbook's draft, which was at generation 1. Blink returned HTTP 400, `PlaybookVersionInvalidVersion`, and wrote nothing. Added to the table above and to the `blink-api` skill doc.
+
+## 16. This file
+
+> /capture-session-prompts
+
+Ran the skill a second time in the same session. Since one session gets one file, it updated this file instead of creating another: it added the stale `generation_id` prompt as section 15 and moved this section to the end. The fix is in `10bad6c`; this update is not committed.
