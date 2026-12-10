@@ -12,20 +12,11 @@ import json
 from typing import Any
 
 from uar_review import review as rv
-from uar_review.util import get, plain
+from uar_review.util import get, plain, rows
+
+__all__ = ["after_manager", "after_user", "form_sent", "rows", "start"]
 
 DEFAULT_WINDOW_HOURS = 160
-
-
-def rows(output: Any) -> list[dict]:
-    """Records from a Tables step output: a list, or a dict holding one under results/records/data."""
-    v = plain(output)
-    if isinstance(v, dict):
-        for k in ("results", "records", "data", "items"):
-            if isinstance(v.get(k), list):
-                return v[k]
-        return [v] if v else []
-    return [r for r in v if isinstance(r, dict)] if isinstance(v, list) else []
 
 
 def _emit(result: dict) -> dict:
