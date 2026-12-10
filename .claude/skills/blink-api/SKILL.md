@@ -35,7 +35,7 @@ Use `--dry-run` to check a request without sending it.
 
 ```bash
 B=.claude/skills/blink-api/blink.py
-python3 $B endpoints [filter]                         # all 60 documented endpoints, offline
+python3 $B endpoints [filter]                         # all documented endpoints (plus 2 undocumented editor routes), offline
 python3 $B workspaces                                 # GET /user-workspaces (map of ws_id -> info)
 python3 $B playbooks --q '{"limit":10,"offset":0}'    # list playbooks
 python3 $B playbook <id>
@@ -46,6 +46,9 @@ python3 $B execution <exec-id> [--outputs|--steps|--inputs]
 python3 $B records cases|alerts|tasks|observables|attachments [--q RQL] [--fields]
 python3 $B table <table> --q RQL                      # non case-mgmt tables (e.g. sys_groups)
 python3 $B connections | connection-types | roles
+python3 $B draft-validate <yaml-file>                 # check YAML with the editor's validate route, writes nothing
+python3 $B draft-save <playbook-id> <yaml-file> --yes # save YAML over the playbook's draft (see below)
+python3 $B draft-create <name> <yaml-file> --pack <id> --yes # create a playbook as the UI does: draft only
 python3 $B call METHOD PATH [--q RQL] [--data JSON|@file] [--param k=v]   # anything else
 ```
 
@@ -69,7 +72,7 @@ To track playbook YAML in this repo, use the `blink-sync` skill (`.claude/skills
 - `uv run .claude/skills/blink-sync/blink_sync.py pull` commits every new draft and public version, one commit per version, oldest first.
 - `status` reports unpublished work and checks the Pip Install lines.
 - `promote` copies `draft/package` to `public/package`.
-- `create` makes a new playbook, and it **publishes immediately**.
+- `create` makes a new playbook, and it **publishes immediately**. To get a draft-only playbook use `blink.py draft-create`.
 
 It reuses `api_call()` from `blink.py`, which returns parsed JSON and raises `BlinkError`. Pass `retries=N` to retry idempotent requests on 429, 5xx and network errors.
 
@@ -77,6 +80,44 @@ Relevant endpoints:
 - `GET /workspace/{ws_id}/playbooks/{id}/versions`: a bare JSON list of `{branch, version_id, created_at (ms), created_by, description, source}`. `version_id` counts separately per branch.
 - `GET .../version/{branch}/{n}`: one version. Its `playbook` key holds the YAML.
 - `GET .../draft` and `GET .../public`: the latest version of each branch. For a never-published playbook, `/public` returns a placeholder with `version_id: 0`.
+
+## Editing a playbook's YAML (undocumented editor endpoints)
+
+The Blink UI editor edits a draft with two calls. They are not in the public API docs: they were
+recorded from the browser's network tab (2026-12-09), so they can change without notice.
+
+| Step | Call | Body | Result |
+|---|---|---|---|
+| 1. Check | `POST /workspace/{ws_id}/playbooks/validate` | `{"playbook": "<YAML string>", "advanced": false}` | 200 with an empty body when valid. Writes nothing. |
+| 2. Save | `POST /workspace/{ws_id}/playbooks/{pb_id}/versions/{version_uuid}/save` | `{"playbook": "<YAML string>", "generation_id": <int>}` | 200 with the version record. This is what persists the draft. |
+
+- `playbook` is the **whole YAML document as one string**, not a diff.
+- **Save response:** `branch: "draft"`, an integer `version_id`, `source: "autosave"`, `state: "active_edit"`, `is_published: false`. Its `Playbook` object is empty, so `GET .../draft` afterwards to read back what was stored.
+- **`{version_uuid}`** is the draft's `playbook_version_id` from `GET .../draft`. A save in place keeps it and keeps the integer `version_id`.
+- **`generation_id`** is the draft's `playbook_version_generation_id` from `GET .../draft`. A save returns it incremented by one (2 sent, 3 back). A stale value is **rejected** (tested 2026-12-10, see below).
+- **Verified 2026-12-09 with `BLINK-API-KEY`** (not just the browser session): `validate` and `save` both returned 200. A save that added a line to a step's code was read back by `GET .../draft`, and `blink_sync.py pull --dry-run` listed it as `draft v15`. `version_id` stays the same across saves.
+- The `updated_at` in the save **response** is stale. Read the draft back for the stored value.
+- **Stale `generation_id` is rejected** (tested 2026-12-10 on a test playbook): saving unchanged YAML with `generation_id: 0` while the draft was at 1 returned `HTTP 400`, error code `PlaybookVersionInvalidVersion`, "Your changes cannot be saved because a newer version was created by you" (remediation: refresh, or the UI's Force Create). Nothing was written: the draft stayed at `generation_id` 1 and the version list was unchanged. `draft-save` always reads the current value first, so it only hits this if someone saves between its read and its write.
+- This **contradicts the limit in the repo's `CLAUDE.md`** ("the API cannot overwrite an existing playbook's YAML") for the draft branch. Treat the save route as a draft-only dev aid. Publishing is a separate step in the UI, and `pull` is still how changes get committed.
+
+Use the `draft-validate` and `draft-save` commands rather than hand-built `call`s:
+
+```bash
+B=.claude/skills/blink-api/blink.py
+python3 $B call GET '/workspace/{ws_id}/playbooks/<pb_id>/draft'   # the `playbook` key is the YAML; edit a copy
+python3 $B draft-validate pb.yaml                                  # empty output + exit 0 = valid
+python3 $B --dry-run draft-save <pb_id> pb.yaml                    # shows the request; sends nothing, not even the read
+python3 $B draft-save <pb_id> pb.yaml --yes                        # overwrites the draft (autosave, in place)
+python3 $B draft-save <pb_id> pb.yaml --name "Add retries" --description "why" --yes   # NEW named draft version
+python3 $B draft-create "Name" pb.yaml --pack <pack_id> --yes       # NEW playbook, draft only (no public version)
+uv run .claude/skills/blink-sync/blink_sync.py pull                # commits the new draft version
+```
+
+- `draft-save` first reads `GET .../draft` to get `playbook_version_id` and `playbook_version_generation_id`, then saves with them. It stops if the playbook has no draft. It prints the save response without the empty `Playbook` object and the stale `updated_at`.
+- It refuses to run without `--yes`. Confirm with the user before using it.
+- **Version name and description:** `--name` / `--description` add `version_name`, `version_description` and `source: "manual"` to the save body, as the UI's manual save does (recorded 2026-12-10). Blink then makes a **new draft version** with that name and description (v3 in the test) instead of rewriting the open one. Without `--name` it is an autosave in place.
+- **`draft-create`** copies what the UI does (recorded 2026-12-10): `POST .../playbooks/ui` makes the playbook with **no versions**, then `POST .../playbooks/{id}/versions/new/save` saves the first draft. Unlike the documented `POST .../playbooks`, it makes no public version. The `new/save` body (`{"playbook", "generation_id": 0}`) mirrors `draft-save` and was **verified live 2026-12-10**: the playbook got `draft v1` and no public version. The command reads `GET .../draft` afterwards and reports the playbook id if no draft exists.
+- The YAML file must be inside the current directory (see Gotchas). Delete it afterwards if it came from a real playbook.
 
 ## RQL (the `q` parameter)
 

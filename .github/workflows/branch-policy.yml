@@ -12,7 +12,9 @@ on:
       - edited
       - ready_for_review
 
-permissions: {}
+# Read-only: list the open pull requests that share this head commit.
+permissions:
+  pull-requests: read
 
 jobs:
   validate-branch:
@@ -24,43 +26,71 @@ jobs:
       - name: Enforce branch promotion policy
         shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           SOURCE_BRANCH: ${{ github.event.pull_request.head.ref }}
           TARGET_BRANCH: ${{ github.event.pull_request.base.ref }}
           SOURCE_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           TARGET_REPO: ${{ github.event.pull_request.base.repo.full_name }}
 
+        # Required status checks belong to the head COMMIT, not to the pull
+        # request, and the newest run of a check name wins. Validating only the
+        # triggering PR would let a pull request from a disallowed branch borrow
+        # the pass of another PR with the same head commit (for example a
+        # feature/* PR into dev lending its pass to a PR into main). So every
+        # open PR whose head is this commit is validated: all runs on the commit
+        # then give the same answer, whichever PR triggered them.
         run: |
           set -euo pipefail
 
-          echo "Source: $SOURCE_BRANCH"
-          echo "Target: $TARGET_BRANCH"
+          # validate <number> <source-branch> <target-branch> <source-repo> <target-repo>
+          validate() {
+            local number="$1" source="$2" target="$3" source_repo="$4" target_repo="$5"
+            echo "PR #$number: $source -> $target ($source_repo)"
 
-          # Production promotion must originate
-          # from dev in the same repository.
-          if [[ "$TARGET_BRANCH" == "main" ]]; then
+            # Production promotion must originate
+            # from dev in the same repository.
+            if [[ "$target" == "main" ]]; then
+              if [[ "$source" != "dev" ]] || [[ "$source_repo" != "$target_repo" ]]; then
+                echo "::error::PR #$number: only the internal dev branch may merge into main."
+                return 1
+              fi
 
-            if [[ "$SOURCE_BRANCH" != "dev" ]] ||
-               [[ "$SOURCE_REPO" != "$TARGET_REPO" ]]; then
-              echo "::error::Only the internal dev branch may merge into main."
-              exit 1
+            # Development must originate from
+            # a permitted working branch.
+            elif [[ "$target" == "dev" ]]; then
+              case "$source" in
+                feature/*|bugfix/*|hotfix/*) ;;
+                *)
+                  echo "::error::PR #$number: invalid source branch for dev (use feature/, bugfix/ or hotfix/)."
+                  return 1
+                  ;;
+              esac
+
+            else
+              echo "::error::PR #$number: unexpected target branch."
+              return 1
             fi
+          }
 
-          # Development must originate from
-          # a permitted working branch.
-          elif [[ "$TARGET_BRANCH" == "dev" ]]; then
+          failed=0
+          validate "$PR_NUMBER" "$SOURCE_BRANCH" "$TARGET_BRANCH" "$SOURCE_REPO" "$TARGET_REPO" || failed=1
 
-            case "$SOURCE_BRANCH" in
-              feature/*|bugfix/*|hotfix/*)
-                echo "Valid working branch."
-                ;;
-              *)
-                echo "::error::Invalid source branch for dev."
-                exit 1
-                ;;
-            esac
+          # Other open pull requests whose head is the same commit.
+          # Git ref names cannot contain tabs or newlines, so TSV is safe.
+          others="$(gh api --paginate "repos/$REPO/pulls?state=open&per_page=100" \
+            --jq '.[] | select(.head.sha == env.HEAD_SHA and (.number | tostring) != env.PR_NUMBER)
+                  | [.number, .head.ref, .base.ref, (.head.repo.full_name // ""), .base.repo.full_name] | @tsv')"
 
-          else
-            echo "::error::Unexpected target branch."
+          while IFS=$'\t' read -r number source target source_repo target_repo; do
+            [[ -n "$number" ]] || continue
+            validate "$number" "$source" "$target" "$source_repo" "$target_repo" || failed=1
+          done <<< "$others"
+
+          if (( failed )); then
+            echo "::error::Every open pull request with head commit $HEAD_SHA must follow the branch policy. Close the offending one, then re-run this check."
             exit 1
           fi
 

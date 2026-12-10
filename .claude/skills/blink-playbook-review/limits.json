@@ -1,0 +1,27 @@
+{
+  "_about": "Thresholds used by review.py. 'kind': documented = BlinkOps docs (URL in source, read 2026-12-09); observed = this tenant's execution step results (re-check with `review.py observe`); heuristic = this repo's judgement, not a Blink limit. Edit values here, not in review.py.",
+  "default_step_timeout_s": {
+    "value": 60,
+    "kind": "documented+observed",
+    "source": "https://docs.blinkops.com/docs/workflows/system-limits 'Default timeout for a step: 1 minute' (external steps: HTTP, Python, Bash, connectors). Observed: every core.*/github/slack step with no YAML timeout ran with timeout 60; a terraform apply failed 'command timed out' at ~60 s."
+  },
+  "min_step_timeout_s": {"value": 1, "kind": "documented", "source": "system-limits: external steps 'can be set anywhere from 1 second up to the overall execution timeout'."},
+  "default_execution_timeout_h": {"value": 2, "kind": "documented", "source": "system-limits: Workflow Execution Time default 2 hours (setting 'Execution Timeout (in hours)', YAML/JSON custom_timeout; 0 = default)."},
+  "max_execution_timeout_h": {"value": 12, "kind": "documented", "source": "system-limits: Workflow Execution Time max 12 hours."},
+  "approval_timeout_unit": {"value": "minutes", "kind": "documented", "source": "ask-a-question-email/slack/teams pages: 'Timeout in minutes (optional)'."},
+  "max_approval_timeout_min": {"value": 20160, "kind": "documented", "source": "system-limits: Interactive Actions / Wait / Web Form max timeout 14 days (20160 min)."},
+  "max_pending_total_min": {"value": 43200, "kind": "documented", "source": "system-limits: 'A workflow may wait in a pending state (paused) for a total of up to 30 days', then it is terminated."},
+  "max_completed_steps": {"value": 5000, "kind": "documented", "source": "system-limits: 'Maximum number of completed steps in a workflow: 5000' (Execution Step Limit setting, step_transition_limit; loop iterations count)."},
+  "max_total_step_output_mb": {"value": 20, "kind": "documented", "source": "system-limits: 'Maximum total output size across all step outputs: 20MB' (combined). Use Save output to file / Discard output."},
+  "max_retries": {"value": 5, "kind": "documented", "source": "workflows/building-workflows/steps: Number of retries min 1, max 5, default 1. Retry is for HTTP (connector) actions only."},
+  "max_retry_interval_s": {"value": 60, "kind": "documented", "source": "system-limits: 'maximum duration between each step retry: 60 seconds'. Retries do not reset the step timeout (steps page)."},
+  "workspace_queue_concurrency": {"value": 40, "kind": "documented", "source": "system-limits: Execution Queue (Workspace) 40 concurrent; tenant 50. On-demand workflows bypass the queue; pending (interactive) runs do not count."},
+  "min_polling_interval_min": {"value": 1, "kind": "documented", "source": "system-limits: Polling Interval minimum 1 min, default 5 min."},
+  "max_subflow_depth": {"value": 10, "kind": "documented", "source": "subflow-actions: maximum nesting depth 10."},
+  "execution_history_per_30d": {"value": 100, "kind": "documented", "source": "system-limits: Execution History 100 entries in the past 30 days per workflow (bounds what observe can see)."},
+  "step_results_cap": {"value": 50, "kind": "observed", "source": "GET .../executions/{id}/steps answers limit=50 and ignores q/limit/offset; one record per step, loop iterations folded into billed_state_counts."},
+  "near_timeout_ratio": {"value": 0.5, "kind": "heuristic", "source": "Warn when a recorded run used this fraction of the effective step timeout."},
+  "python_max_lines": {"value": 30, "kind": "heuristic", "source": "CLAUDE.md: keep Run Python steps thin, put logic in the playbook's package."},
+  "max_steps": {"value": 60, "kind": "heuristic", "source": "Big playbooks exceed step_results_cap (observe cannot see all steps) and are hard to review."},
+  "max_loop_nesting": {"value": 1, "kind": "heuristic", "source": "Nested loops multiply runner calls, run time and completed-step count."}
+}

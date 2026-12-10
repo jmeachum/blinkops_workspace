@@ -1,0 +1,188 @@
+[
+  {
+    "name": "Item Key",
+    "type": "text",
+    "attributes": {
+      "is_unique": true
+    }
+  },
+  {
+    "name": "Review Key",
+    "type": "text",
+    "attributes": {}
+  },
+  {
+    "name": "Campaign Key",
+    "type": "text",
+    "attributes": {}
+  },
+  {
+    "name": "Identity Key",
+    "type": "text",
+    "attributes": {}
+  },
+  {
+    "name": "Entitlement Key",
+    "type": "text",
+    "attributes": {}
+  },
+  {
+    "name": "Manager Key",
+    "type": "text",
+    "attributes": {}
+  },
+  {
+    "name": "System",
+    "type": "single-select",
+    "attributes": {
+      "options": [
+        "AWS",
+        "GitHub",
+        "Entra ID"
+      ],
+      "options_order": "manual"
+    }
+  },
+  {
+    "name": "Scope",
+    "type": "text",
+    "attributes": {}
+  },
+  {
+    "name": "Risk Level",
+    "type": "single-select",
+    "attributes": {
+      "options": [
+        "HIGH",
+        "MEDIUM",
+        "LOW"
+      ],
+      "options_order": "manual"
+    }
+  },
+  {
+    "name": "Permission Name",
+    "type": "text",
+    "attributes": {}
+  },
+  {
+    "name": "Permission Type",
+    "type": "single-select",
+    "attributes": {
+      "options": [
+        "AWS IAM Policy",
+        "AWS IAM Inline Policy",
+        "AWS Identity Center Permission Set",
+        "GitHub Org Role",
+        "GitHub Team",
+        "GitHub Repository",
+        "Entra Group",
+        "Entra Directory Role",
+        "Entra App Role"
+      ],
+      "options_order": "manual"
+    }
+  },
+  {
+    "name": "Granted Via",
+    "type": "text",
+    "attributes": {}
+  },
+  {
+    "name": "Over Privileged",
+    "type": "checkbox",
+    "attributes": {}
+  },
+  {
+    "name": "Over Privileged Reason",
+    "type": "long-text",
+    "attributes": {}
+  },
+  {
+    "name": "Last Seen At",
+    "type": "date",
+    "attributes": {
+      "include_time": true
+    }
+  },
+  {
+    "name": "User Decision",
+    "type": "single-select",
+    "attributes": {
+      "options": [
+        "Pending",
+        "Keep",
+        "Revoke",
+        "No Response"
+      ],
+      "options_order": "manual",
+      "default_value": "Pending"
+    }
+  },
+  {
+    "name": "User Decided At",
+    "type": "date",
+    "attributes": {
+      "include_time": true
+    }
+  },
+  {
+    "name": "Manager Review Required",
+    "type": "checkbox",
+    "attributes": {}
+  },
+  {
+    "name": "Manager Decision",
+    "type": "single-select",
+    "attributes": {
+      "options": [
+        "Pending",
+        "Keep",
+        "Revoke",
+        "Not Required",
+        "No Response"
+      ],
+      "options_order": "manual",
+      "default_value": "Pending"
+    }
+  },
+  {
+    "name": "Manager Justification",
+    "type": "long-text",
+    "attributes": {}
+  },
+  {
+    "name": "Manager Decided At",
+    "type": "date",
+    "attributes": {
+      "include_time": true
+    }
+  },
+  {
+    "name": "Final Decision",
+    "type": "single-select",
+    "attributes": {
+      "options": [
+        "Pending",
+        "Keep",
+        "Revoke"
+      ],
+      "options_order": "manual",
+      "default_value": "Pending"
+    }
+  },
+  {
+    "name": "Remediation Status",
+    "type": "single-select",
+    "attributes": {
+      "options": [
+        "Not Required",
+        "Pending",
+        "Revoked",
+        "Failed"
+      ],
+      "options_order": "manual",
+      "default_value": "Not Required"
+    }
+  }
+]

@@ -30,6 +30,14 @@ libs/<lib-name>/                     HAND-WRITTEN  shared packages, installed on
 - **Never edit GENERATED files by hand.** The next `pull` refuses to run until they are clean again. The sync tool never touches `package/` or `libs/`.
 - **Folder names** are slugs of the Blink names. A folder is matched by the `id` inside it, so a rename in Blink becomes a `git mv` in that version's commit, and the `package/` folders move with it.
 
+## Git workflow
+
+Branch names are enforced by `.github/workflows/branch-policy.yml`; the full rules are in [docs/git-workflow.md](docs/git-workflow.md).
+- **Into `dev`:** only from `feature/<name>`, `bugfix/<name>` or `hotfix/<name>` (lowercase, dashes). Not `feat/`, `fix/` or `sync/`: a sync run goes on `feature/sync-<what>`.
+- **Into `main`:** only from `dev`, by pull request.
+- **Before work:** branch from `dev` first. `pull` commits onto whatever branch is checked out.
+- **Merging:** `main` and `dev` need passing `Validate Branch Policy` + `Lint and Test` checks, an up-to-date branch, a code-owner approval and a merge commit. Tags can never be moved or deleted.
+
 ## Day-to-day
 
 ```bash
@@ -63,8 +71,13 @@ They are saved per step, action and state (`completed`, `failed`, `timeout`) in 
 - `pull` does not touch the file. Run `mock pull` after editing mocks in the UI, then commit.
 
 ### Creating, and the limits of the API
-- The Blink API cannot overwrite an existing playbook's YAML. Edit playbooks in the Blink UI, then `pull`.
-- `create <yaml> --name NAME [--tags ...] [--pack ID] --yes` makes a **new** playbook, and Blink **publishes it immediately**. Use `--dry-run` first.
+- The documented Blink API cannot overwrite an existing playbook's YAML. Edit playbooks in the Blink UI, then `pull`.
+- **Draft only:** the `blink-api` skill has two commands for the editor's undocumented routes, and they work on the **draft branch only**. Never use them to change a published version. Publishing stays in the Blink UI.
+  - `blink.py draft-validate <yaml-file>` checks the YAML and writes nothing.
+  - `blink.py draft-save <playbook-id> <yaml-file> --yes` overwrites the playbook's open draft. Run it with `--dry-run` first, and confirm with the user before running it for real.
+  - After a save, run `pull` to commit the new draft version. Details are in the `blink-api` skill.
+- **New playbooks, draft only:** `blink.py draft-create <name> <yaml-file> --pack ID --yes` does what the UI does: it makes the playbook with only a draft, and the public version comes later when you publish in the UI. Use `--dry-run` first, then `pull`.
+- `blink_sync.py create <yaml> --name NAME [--tags ...] [--pack ID] --yes` makes a **new** playbook, and Blink **publishes it immediately**. Prefer `draft-create`.
 
 ## Python for workflows
 

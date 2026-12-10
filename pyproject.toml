@@ -5,6 +5,7 @@ requires-python = ">=3.13"
 dependencies = [
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
+    "pyyaml>=6.0.4",
     "requests>=2.34.2",
 ]
 
@@ -17,11 +18,11 @@ dev = [
 
 [tool.pytest.ini_options]
 # Package tests live in workspaces/<ws>/playbooks/<pb>/<draft|public>/package/tests/ and libs/<lib>/tests/.
-testpaths = [".claude/skills/blink-sync/tests", ".claude/skills/blink-api/tests", ".claude/skills/capture-session-prompts/tests", "workspaces", "libs"]
+testpaths = [".claude/skills/blink-sync/tests", ".claude/skills/blink-api/tests", ".claude/skills/capture-session-prompts/tests", ".claude/skills/blink-playbook-review/tests", ".claude/skills/blink-create-table/tests", "workspaces", "libs"]
 # importlib mode: test files with the same name in different packages don't clash.
 addopts = ["--import-mode=importlib"]
 # blink_context.py lives in the blink-sync skill; this makes `from blink_context import make_context` work in any test.
-pythonpath = [".claude/skills/blink-sync", ".claude/skills/blink-api", ".claude/skills/capture-session-prompts"]
+pythonpath = [".claude/skills/blink-sync", ".claude/skills/blink-api", ".claude/skills/capture-session-prompts", ".claude/skills/blink-playbook-review", ".claude/skills/blink-create-table"]
 
 [tool.ruff]
 target-version = "py313"
