@@ -2,7 +2,7 @@
   "draft": {
     "active": false,
     "automation_type": "on_demand",
-    "created_at": 1796915113055,
+    "created_at": 1796915344717,
     "created_by": "joshua.meachum@gmail.com",
     "name": "UAR Weekly Dispatcher",
     "pack_id": "14f7e7c1-e937-46e7-acd0-911e04d24dc4",
@@ -10,12 +10,12 @@
     "source": "autosave",
     "state": "active_edit",
     "tags": [],
-    "updated_at": 1796915145120,
+    "updated_at": 1796915374760,
     "used_connections": [],
     "used_global_variables": [],
     "used_subflows": [],
     "used_tables": [],
-    "version_id": 16
+    "version_id": 17
   },
   "has_published_version": false,
   "id": "cad54fed-3f5d-4384-b8b7-5c1b15a6164d",
