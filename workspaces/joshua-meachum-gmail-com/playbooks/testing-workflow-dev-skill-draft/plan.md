@@ -7,14 +7,14 @@ A throwaway workflow to exercise the new `blink-workflow-dev` skill end to end: 
 draft development -> package from this repo. Success = a manual run prints `This worked` from a Python step whose
 code comes from a package in this repo, not from inline YAML.
 
-- Slug: `testing-workflow-dev-skill`
+- Slug: `testing-workflow-dev-skill-draft` (created draft-only with `draft-create`)
 - Trigger: manual (`automation_type: on_demand`), no inputs
 - Connections/secrets: none (unless the repo is private, see Risks)
 
 ## Flow
 | Step | Action | What it does | Failure handling |
 |---|---|---|---|
-| S1 Pip Install | Blink pip-install / `core.bash` `pip install` (confirm exact action in BlinkOps docs) | Installs `git+https://github.com/jmeachum/blinkops_workspace.git@<sha>#subdirectory=workspaces/joshua-meachum-gmail-com/playbooks/testing-workflow-dev-skill/draft/package` | Fail the run on non-zero exit; no retry needed for a test |
+| S1 Pip Install | Blink pip-install / `core.bash` `pip install` (confirm exact action in BlinkOps docs) | Installs `git+https://github.com/jmeachum/blinkops_workspace.git@<sha>#subdirectory=workspaces/joshua-meachum-gmail-com/playbooks/testing-workflow-dev-skill-draft/draft/package` | Fail the run on non-zero exit; no retry needed for a test |
 | S2 Run Python (`core.pythonV2`) | `from testing_workflow_dev_skill import main` then `main(context)` | Package prints `This worked` | Exception fails the step |
 
 ## Python package (hand-written, `draft/package/`)
