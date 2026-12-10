@@ -204,7 +204,6 @@ workflow:
             id: S24
             name: Start UAR Workflow - Updated (async)
             inputs:
-              aws_region: us-east-1
               campaign_key: '{{steps.S23.item.campaign_key}}'
               enable_auto_revocation: false
               identity_key: '{{steps.S23.item.identity_key}}'
