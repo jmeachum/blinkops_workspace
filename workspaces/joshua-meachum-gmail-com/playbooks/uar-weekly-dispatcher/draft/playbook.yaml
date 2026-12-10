@@ -204,7 +204,9 @@ workflow:
             id: S24
             name: Start UAR Workflow - Updated (async)
             inputs:
+              campaign_key: '{{steps.S23.item.campaign_key}}'
               enable_auto_revocation: false
+              identity_key: '{{steps.S23.item.identity_key}}'
               manager_override_email: '{{inputs.manager_override_email}}'
               review_window_hours: "160"
               user_override_email: '{{inputs.user_override_email}}'
