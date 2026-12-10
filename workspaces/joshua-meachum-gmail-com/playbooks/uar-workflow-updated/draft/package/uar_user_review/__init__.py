@@ -6,6 +6,7 @@ outputs of earlier steps, call the lib, print the result as JSON (the step's out
 Outputs meant for Blink actions:
 - ``*_sql``: queries for Get Records (SQL Query); values are quoted here, never in the YAML.
 - ``form_json``: the "New Web Form from JSON" schema as a string (``web_form_inputs``).
+- ``table_html``: the numbered permission details for the email body (the form labels are short ``#n`` labels).
 - ``records`` / ``review_records`` / ``updates``: lists for Create or Update Records (In Bulk).
 
 Workflow inputs used: ``campaign_key``, ``identity_key``, ``review_window_hours`` (default 160), and the
@@ -69,7 +70,7 @@ def start(context, review_rows: Any, item_rows: Any) -> dict:
     elif stage == "manager":
         form = rv.manager_form(items, identity_key, campaign_key)
     else:
-        form = {"form": {}, "field_map": {}, "count": 0, "header": "", "description": ""}
+        form = {"form": {}, "field_map": {}, "count": 0, "header": "", "description": "", "table_html": ""}
     user_email, manager_email = recipients(context, identity_key, manager_key)
     return _emit({"review_key": review_key, "stage": stage, "user_email": user_email,
                   "manager_email": manager_email, "review": review, "items": items,
