@@ -1,0 +1,34 @@
+{
+  "ignore": [
+    {
+      "rule": "OP-DUPLICATE",
+      "step": "S19",
+      "reason": "Intentional: re-reads the table after a change to get fresh data",
+      "branch": "draft"
+    },
+    {
+      "rule": "OP-DUPLICATE",
+      "step": "S20",
+      "reason": "Intentional: re-reads the table after a change to get fresh data",
+      "branch": "draft"
+    },
+    {
+      "rule": "OP-DUPLICATE",
+      "step": "S33",
+      "reason": "Intentional: same wait as S13, re-used for the manager stage",
+      "branch": "draft"
+    },
+    {
+      "rule": "OP-DUPLICATE",
+      "step": "S49",
+      "reason": "Intentional: re-reads the table after a change to get fresh data",
+      "branch": "draft"
+    },
+    {
+      "rule": "OP-DUPLICATE",
+      "step": "S50",
+      "reason": "Intentional: re-reads the table after a change to get fresh data",
+      "branch": "draft"
+    }
+  ]
+}

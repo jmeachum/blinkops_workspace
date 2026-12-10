@@ -74,6 +74,12 @@ workflow:
       - action: tables.GetRecordsV3
         id: S4
         name: Get Review
+        retry: true
+        max_retries: 3
+        retry_status_codes:
+          - "429"
+          - 500-599
+        interval_type: exponential
         inputs:
           auto_pagination: false
           ci: false
@@ -86,6 +92,12 @@ workflow:
       - action: tables.GetRecordsV3
         id: S5
         name: Get Review Items
+        retry: true
+        max_retries: 3
+        retry_status_codes:
+          - "429"
+          - 500-599
+        interval_type: exponential
         inputs:
           auto_pagination: false
           ci: false
@@ -215,6 +227,12 @@ workflow:
       - action: tables.GetRecordsV3
         id: S19
         name: Get Review (After User Stage)
+        retry: true
+        max_retries: 3
+        retry_status_codes:
+          - "429"
+          - 500-599
+        interval_type: exponential
         inputs:
           auto_pagination: false
           ci: false
@@ -227,6 +245,12 @@ workflow:
       - action: tables.GetRecordsV3
         id: S20
         name: Get Review Items (After User Stage)
+        retry: true
+        max_retries: 3
+        retry_status_codes:
+          - "429"
+          - 500-599
+        interval_type: exponential
         inputs:
           auto_pagination: false
           ci: false
@@ -274,7 +298,7 @@ workflow:
                 id: S25
                 name: Manager Review (asked again when a justification is missing)
                 inputs:
-                  items: '{{steps.S21.output.manager_attempts}}'
+                  items: '{{value_or_default(steps.S21.output.manager_attempts, [])}}'
                 steps:
                   - action: internal.ifCondition
                     id: S26
@@ -424,6 +448,12 @@ workflow:
       - action: tables.GetRecordsV3
         id: S49
         name: Get Review (Final)
+        retry: true
+        max_retries: 3
+        retry_status_codes:
+          - "429"
+          - 500-599
+        interval_type: exponential
         inputs:
           auto_pagination: false
           ci: false
@@ -436,6 +466,12 @@ workflow:
       - action: tables.GetRecordsV3
         id: S50
         name: Get Review Items (Final)
+        retry: true
+        max_retries: 3
+        retry_status_codes:
+          - "429"
+          - 500-599
+        interval_type: exponential
         inputs:
           auto_pagination: false
           ci: false
