@@ -58,7 +58,7 @@ workflow:
         name: Pip Install
         inputs:
           cli_version: 3.13.9
-          code: git+https://github.com/jmeachum/blinkops_workspace.git@c0cdda6d57a3a5b563b2e9fc2f3922c5335df861#subdirectory=workspaces/joshua-meachum-gmail-com/playbooks/uar-workflow-updated/draft/package
+          code: git+https://github.com/jmeachum/blinkops_workspace.git@495c7071937eed62efc26792911fe8a269a5d683#subdirectory=workspaces/joshua-meachum-gmail-com/playbooks/uar-workflow-updated/draft/package
           require_hashes: false
           working_directory: '{{get_file("uar_user_review").identifier}}'
       - action: core.pythonV2
@@ -161,7 +161,7 @@ workflow:
                   Subject: 'Action required: access review {{inputs.campaign_key}}'
                   To: '{{steps.S6.output.user_email}}'
                   content_field_type: Rich Text
-                  rich_text_content: '<p class="BlinksTheme__paragraph"><span>Your quarterly access review ({{inputs.campaign_key}}) is ready: {{steps.S6.output.count}} permissions.</span></p><p class="BlinksTheme__paragraph"><span>Open the form and choose Keep or Revoke for each one: </span><a href="{{steps.S9.output}}">{{steps.S9.output}}</a></p>{{steps.S6.output.table_html}}<p class="BlinksTheme__paragraph"><span>Permissions marked with a warning are flagged as over-privileged; if you keep them, your manager reviews them. The form is open for {{inputs.review_window_hours}} hours.</span></p>'
+                  rich_text_content: '<p class="BlinksTheme__paragraph"><span>Your quarterly access review ({{inputs.campaign_key}}) is ready: {{steps.S6.output.count}} permissions.</span></p><p class="BlinksTheme__paragraph"><span>Open the form and choose Keep or Revoke for each one: </span><a href="{{steps.S9.output}}">{{steps.S9.output}}</a></p>{{steps.S6.output.table_html}}<p class="BlinksTheme__paragraph"><span>Permissions marked with a warning are flagged as over-privileged; if you keep them, your manager reviews them. Each answer is prefilled: Revoke for HIGH risk, Keep for MEDIUM or LOW. Check each one and change it if needed before you submit. The form is open for {{inputs.review_window_hours}} hours.</span></p>'
               - action: internal.Sleep
                 id: S13
                 name: Wait for User Review
@@ -342,7 +342,7 @@ workflow:
                               Subject: 'Action required: over-privileged access for {{inputs.identity_key}}'
                               To: '{{steps.S21.output.manager_email}}'
                               content_field_type: Rich Text
-                              rich_text_content: '<p class="BlinksTheme__paragraph"><span>{{inputs.identity_key}} asked to keep {{steps.S28.output.count}} permissions flagged as over-privileged (access review {{inputs.campaign_key}}).</span></p><p class="BlinksTheme__paragraph"><span>Keep or revoke each one; a justification is required to keep it: </span><a href="{{steps.S29.output}}">{{steps.S29.output}}</a></p>{{steps.S28.output.table_html}}'
+                              rich_text_content: '<p class="BlinksTheme__paragraph"><span>{{inputs.identity_key}} asked to keep {{steps.S28.output.count}} permissions flagged as over-privileged (access review {{inputs.campaign_key}}).</span></p><p class="BlinksTheme__paragraph"><span>Keep or revoke each one; each answer is prefilled with Revoke, and a justification is required to keep it: </span><a href="{{steps.S29.output}}">{{steps.S29.output}}</a></p>{{steps.S28.output.table_html}}'
                           - action: internal.Sleep
                             id: S33
                             name: Wait for Manager Review
