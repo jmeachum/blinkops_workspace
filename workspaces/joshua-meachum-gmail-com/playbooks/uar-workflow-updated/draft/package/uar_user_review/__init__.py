@@ -8,7 +8,8 @@ Outputs meant for Blink actions:
 - ``form_json``: the "New Web Form from JSON" schema as a string (``web_form_inputs``).
 - ``records`` / ``review_records`` / ``updates``: lists for Create or Update Records (In Bulk).
 
-Workflow inputs used: ``campaign_key``, ``identity_key``, ``review_window_hours`` (default 160).
+Workflow inputs used: ``campaign_key``, ``identity_key``, ``review_window_hours`` (default 160), and the
+optional ``user_override_email`` / ``manager_override_email`` (send the forms to someone else).
 """
 
 from __future__ import annotations
@@ -19,7 +20,8 @@ from typing import Any
 from uar_review import review as rv
 from uar_review.util import get, plain, rows
 
-__all__ = ["after_manager", "after_user", "form_sent", "manager_form", "queries", "rows", "sql_text", "start"]
+__all__ = ["after_manager", "after_user", "form_sent", "manager_form", "queries", "recipients", "rows", "sql_text",
+           "start"]
 
 DEFAULT_WINDOW_HOURS = 160
 MANAGER_ATTEMPTS = 3  # a Keep without justification is asked again, at most this many forms per run
@@ -68,9 +70,18 @@ def start(context, review_rows: Any, item_rows: Any) -> dict:
         form = rv.manager_form(items, identity_key, campaign_key)
     else:
         form = {"form": {}, "field_map": {}, "count": 0, "header": "", "description": ""}
-    return _emit({"review_key": review_key, "stage": stage, "user_email": identity_key,
-                  "manager_email": manager_key, "review": review, "items": items,
+    user_email, manager_email = recipients(context, identity_key, manager_key)
+    return _emit({"review_key": review_key, "stage": stage, "user_email": user_email,
+                  "manager_email": manager_email, "review": review, "items": items,
                   "manager_attempts": list(range(1, MANAGER_ATTEMPTS + 1)), **_with_json(form)})
+
+
+def recipients(context, user_email: str, manager_email: str) -> tuple[str, str]:
+    """Who gets the forms: the optional user_override_email / manager_override_email inputs win when set.
+    Records stay keyed by identity_key; only the email recipients change."""
+    def pick(name: str, default: str) -> str:
+        return str(get(context.inputs, name, "") or "").strip() or default
+    return pick("user_override_email", user_email), pick("manager_override_email", manager_email)
 
 
 def manager_form(context, items: Any) -> dict:

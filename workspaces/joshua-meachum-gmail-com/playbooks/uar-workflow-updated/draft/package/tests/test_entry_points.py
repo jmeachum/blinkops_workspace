@@ -91,3 +91,14 @@ def test_outputs_for_blink_actions(table, capsys):
     m = manager_form(ctx(), u["items"])
     assert m["count"] == 8 and json.loads(m["form_json"]) == m["form"]
     capsys.readouterr()
+
+
+def test_override_emails_change_only_the_recipients(table, capsys):
+    out = start(ctx(user_override_email=" tester@x.com ", manager_override_email="lead@x.com"),
+                table["reviews"], table["items"])
+    assert out["user_email"] == "tester@x.com" and out["manager_email"] == "lead@x.com"
+    assert out["review_key"] == RK  # records stay keyed by the reviewed user
+    blank = start(ctx(user_override_email="", manager_override_email=""), table["reviews"], table["items"])
+    assert blank["user_email"] == "emma.wilson@example.com"
+    assert blank["manager_email"] == "david.miller@example.com"
+    capsys.readouterr()
