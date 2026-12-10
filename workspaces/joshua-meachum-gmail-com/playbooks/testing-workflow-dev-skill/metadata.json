@@ -17,8 +17,26 @@
     "used_tables": [],
     "version_id": 1
   },
-  "has_published_version": false,
+  "has_published_version": true,
   "id": "1b8a4132-7aaa-4b53-ba10-0ce3e8e2013a",
   "name": "Testing workflow-dev-skill",
+  "public": {
+    "active": true,
+    "automation_type": "on_demand",
+    "created_at": 1796860924971,
+    "created_by": "joshua.meachum@gmail.com",
+    "name": "Testing workflow-dev-skill",
+    "pack_id": "14f7e7c1-e937-46e7-acd0-911e04d24dc4",
+    "runner": "",
+    "source": "",
+    "state": "signed",
+    "tags": [],
+    "updated_at": 1796860924971,
+    "used_connections": [],
+    "used_global_variables": [],
+    "used_subflows": [],
+    "used_tables": [],
+    "version_id": 1
+  },
   "workspace_id": "2f31d9a5-5a46-4906-bf5c-66ff6b1c9ded"
 }
