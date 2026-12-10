@@ -58,7 +58,7 @@ workflow:
         name: Pip Install
         inputs:
           cli_version: 3.13.9
-          code: git+https://github.com/jmeachum/blinkops_workspace.git@f5a6a25d5927d785afd3402f9ee7faca8adca586#subdirectory=workspaces/joshua-meachum-gmail-com/playbooks/uar-workflow-updated/draft/package
+          code: git+https://github.com/jmeachum/blinkops_workspace.git@c0cdda6d57a3a5b563b2e9fc2f3922c5335df861#subdirectory=workspaces/joshua-meachum-gmail-com/playbooks/uar-workflow-updated/draft/package
           require_hashes: false
           working_directory: '{{get_file("uar_user_review").identifier}}'
       - action: core.pythonV2
@@ -318,7 +318,7 @@ workflow:
                               code: |-
                                 from uar_user_review import form_sent
 
-                                form_sent(context, context.steps.S21.output.review, "manager")
+                                form_sent(context, context.steps.S21.output.review, "manager", context.steps.S25.item)
                               working_directory: '{{get_file("uar_user_review").identifier}}'
                           - action: tables.CreateOrUpdateRecords
                             id: S31
@@ -444,11 +444,45 @@ workflow:
                     NOTE: the AWS, GitHub and Entra ID removal actions are not implemented yet.
           - action: internal.ifFalseBranch
             id: S45
+      - action: tables.GetRecordsV3
+        id: S49
+        name: Get Review (Final)
+        inputs:
+          auto_pagination: false
+          ci: false
+          include_column_headers: false
+          include_query_metadata: false
+          output_format: JSON
+          query_method: SQL Query
+          return_response_without_result_key: false
+          sql: '{{steps.S3.output.review_sql}}'
+      - action: tables.GetRecordsV3
+        id: S50
+        name: Get Review Items (Final)
+        inputs:
+          auto_pagination: false
+          ci: false
+          include_column_headers: false
+          include_query_metadata: false
+          output_format: JSON
+          query_method: SQL Query
+          return_response_without_result_key: false
+          sql: '{{steps.S3.output.items_sql}}'
+      - action: core.pythonV2
+        id: S51
+        name: Build Summary
+        inputs:
+          cli_version: 3.13.9
+          code: |-
+            from uar_user_review import summary
+
+            summary(context, context.steps.S49.output, context.steps.S50.output)
+          working_directory: '{{get_file("uar_user_review").identifier}}'
       - action: internal.print
         id: S46
         name: Print Summary
         inputs:
           text: |-
-            USER ACCESS REVIEW {{steps.S3.output.review_key}}
+            {{steps.S51.output.text}}
             Stage at start: {{steps.S6.output.stage}}
             Stage after user review: {{steps.S21.output.stage}}
