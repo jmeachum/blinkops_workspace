@@ -2,7 +2,7 @@
   "draft": {
     "active": false,
     "automation_type": "on_demand",
-    "created_at": 1796861787517,
+    "created_at": 1796862296980,
     "created_by": "joshua.meachum@gmail.com",
     "name": "Testing workflow-dev-skill draft",
     "pack_id": "14f7e7c1-e937-46e7-acd0-911e04d24dc4",
@@ -10,12 +10,12 @@
     "source": "autosave",
     "state": "active_edit",
     "tags": [],
-    "updated_at": 1796861787517,
+    "updated_at": 1796862296980,
     "used_connections": [],
     "used_global_variables": [],
     "used_subflows": [],
     "used_tables": [],
-    "version_id": 1
+    "version_id": 2
   },
   "has_published_version": false,
   "id": "95eca67a-bd38-4bfc-b05b-edd45a10f52b",
