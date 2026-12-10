@@ -22,3 +22,188 @@ workflow:
             # Placeholder: the collectors are not built yet. Run with this step's mock output enabled; the mock is
             # one user's {"aws": ..., "github": ..., "entra": ...} document, or {"users": [...]} for many.
             raise NotImplementedError("Access data collection is not implemented yet: enable the mock output on this step")
+      - action: core.create_working_directory
+        id: S2
+        name: Create Working Directory
+        inputs:
+          working_directory: uar_dispatcher
+      - action: core.pip
+        id: S3
+        name: Pip Install
+        inputs:
+          cli_version: 3.13.9
+          code: git+https://github.com/jmeachum/blinkops_workspace.git@1590751842bac2230fe1ec1c91977c74c0153ed5#subdirectory=workspaces/joshua-meachum-gmail-com/playbooks/uar-weekly-dispatcher/draft/package
+          require_hashes: false
+          working_directory: '{{get_file("uar_dispatcher").identifier}}'
+      - action: core.pythonV2
+        id: S4
+        name: Build Table Records
+        inputs:
+          cli_version: 3.13.9
+          code: |-
+            from uar_dispatcher import refresh
+
+            refresh(context, context.steps.S1.output)
+          working_directory: '{{get_file("uar_dispatcher").identifier}}'
+      - action: internal.for
+        id: S5
+        name: Upsert Campaigns (batches of 1,000)
+        inputs:
+          items: '{{steps.S4.output.by_table.uar_campaigns}}'
+        steps:
+          - action: tables.CreateOrUpdateRecords
+            id: S10
+            name: Create or Update Campaigns
+            inputs:
+              key_field:
+                value: campaign_key
+                display_name: |-
+                  Campaign Key
+                  campaign_key
+              records: '{{steps.S5.item}}'
+              table:
+                value: uar_campaigns
+                display_name: |-
+                  UAR Campaigns
+                  uar_campaigns
+      - action: internal.for
+        id: S6
+        name: Upsert Identities (batches of 1,000)
+        inputs:
+          items: '{{steps.S4.output.by_table.uar_identities}}'
+        steps:
+          - action: tables.CreateOrUpdateRecords
+            id: S11
+            name: Create or Update Identities
+            inputs:
+              key_field:
+                value: identity_key
+                display_name: |-
+                  Identity Key
+                  identity_key
+              records: '{{steps.S6.item}}'
+              table:
+                value: uar_identities
+                display_name: |-
+                  UAR Identities
+                  uar_identities
+      - action: internal.for
+        id: S7
+        name: Upsert Entitlements (batches of 1,000)
+        inputs:
+          items: '{{steps.S4.output.by_table.uar_entitlements}}'
+        steps:
+          - action: tables.CreateOrUpdateRecords
+            id: S12
+            name: Create or Update Entitlements
+            inputs:
+              key_field:
+                value: entitlement_key
+                display_name: |-
+                  Entitlement Key
+                  entitlement_key
+              records: '{{steps.S7.item}}'
+              table:
+                value: uar_entitlements
+                display_name: |-
+                  UAR Entitlements
+                  uar_entitlements
+      - action: internal.for
+        id: S8
+        name: Upsert Reviews (batches of 1,000)
+        inputs:
+          items: '{{steps.S4.output.by_table.uar_reviews}}'
+        steps:
+          - action: tables.CreateOrUpdateRecords
+            id: S13
+            name: Create or Update Reviews
+            inputs:
+              key_field:
+                value: review_key
+                display_name: |-
+                  Review Key
+                  review_key
+              records: '{{steps.S8.item}}'
+              table:
+                value: uar_reviews
+                display_name: |-
+                  UAR Reviews
+                  uar_reviews
+      - action: internal.for
+        id: S9
+        name: Upsert Review Items (batches of 1,000)
+        inputs:
+          items: '{{steps.S4.output.by_table.uar_review_items}}'
+        steps:
+          - action: tables.CreateOrUpdateRecords
+            id: S14
+            name: Create or Update Review Items
+            inputs:
+              key_field:
+                value: item_key
+                display_name: |-
+                  Item Key
+                  item_key
+              records: '{{steps.S9.item}}'
+              table:
+                value: uar_review_items
+                display_name: |-
+                  UAR Review Items
+                  uar_review_items
+      - action: tables.GetRecordsV3
+        id: S20
+        name: Get Reviews With Open Items
+        inputs:
+          auto_pagination: false
+          ci: false
+          include_column_headers: false
+          include_query_metadata: false
+          output_format: JSON
+          query_method: SQL Query
+          return_response_without_result_key: false
+          sql: '{{steps.S4.output.open_sql}}'
+      - action: tables.GetRecordsV3
+        id: S21
+        name: Get Review Status
+        inputs:
+          auto_pagination: false
+          ci: false
+          include_column_headers: false
+          include_query_metadata: false
+          output_format: JSON
+          query_method: SQL Query
+          return_response_without_result_key: false
+          sql: '{{steps.S4.output.reviews_sql}}'
+      - action: core.pythonV2
+        id: S22
+        name: Select Reviews to Start
+        inputs:
+          cli_version: 3.13.9
+          code: |-
+            from uar_dispatcher import select
+
+            select(context, context.steps.S20.output, context.steps.S21.output)
+          working_directory: '{{get_file("uar_dispatcher").identifier}}'
+      - action: internal.for
+        id: S23
+        name: Start a Review per User
+        inputs:
+          items: '{{steps.S22.output.reviews}}'
+        steps:
+          - action: automations.78f1875e-4639-48ba-a241-3897e067221c
+            id: S24
+            name: Start UAR Workflow - Updated (async)
+            inputs:
+              campaign_key: '{{steps.S23.item.campaign_key}}'
+              identity_key: '{{steps.S23.item.identity_key}}'
+            configuration:
+              run_async: true
+              subflow_future_schedule_time: '{{ Now() }}'
+      - action: internal.print
+        id: S25
+        name: Print Summary
+        inputs:
+          text: |-
+            UAR WEEKLY DISPATCHER {{steps.S4.output.campaign_key}}
+            Tables refreshed: {{steps.S4.output.summary}}
+            Reviews started: {{steps.S22.output.count}}
