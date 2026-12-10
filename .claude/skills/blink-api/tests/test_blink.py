@@ -447,3 +447,22 @@ def test_cli_draft_create_reports_the_id_when_the_first_save_fails(monkeypatch, 
     with pytest.raises(SystemExit):
         run_cli(monkeypatch, "draft-create", "My PB", "pb.yaml", "--yes")
     assert "pb9" in capsys.readouterr().err
+
+
+def test_cli_draft_save_with_a_version_name_sends_the_manual_save_fields(monkeypatch, tmp_path):
+    write_yaml(tmp_path)
+    draft = {"branch": "draft", "playbook_version_id": "uuid-1", "playbook_version_generation_id": 7}
+    calls = fake_requests(monkeypatch, FakeResp(payload=draft), FakeResp(payload={"id": "uuid-1"}))
+    run_cli(monkeypatch, "draft-save", "pb1", "pb.yaml", "--name", "v name", "--description", "why", "--yes")
+    assert calls[1][2]["json"] == {
+        "playbook": "name: X\n", "generation_id": 7,
+        "version_name": "v name", "version_description": "why", "source": "manual",
+    }  # fmt: skip
+
+
+def test_cli_draft_save_description_without_a_name_is_refused(monkeypatch, tmp_path):
+    write_yaml(tmp_path)
+    calls = fake_requests(monkeypatch, FakeResp(payload={}))
+    with pytest.raises(SystemExit) as e:
+        run_cli(monkeypatch, "draft-save", "pb1", "pb.yaml", "--description", "why", "--yes")
+    assert e.value.code == 2 and calls == []

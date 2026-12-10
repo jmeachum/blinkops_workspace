@@ -103,8 +103,13 @@ so do not ask a second time.
    `.draft-<slug>.tmp.yaml`, never `draft/playbook.yaml` (generated, `pull` refuses on edits). Delete the copy when done.
 2. Validate: `python3 .claude/skills/blink-api/blink.py draft-validate <yaml-file>` (empty output and exit 0 means valid).
    Fix and repeat until it is clean.
-3. Dry run: `python3 .claude/skills/blink-api/blink.py --dry-run draft-save <playbook-id> <yaml-file>`.
+3. Dry run: `python3 .claude/skills/blink-api/blink.py --dry-run draft-save <playbook-id> <yaml-file> --name "<name>" --description "<description>"`.
    Show the user what will be overwritten and **confirm before the real save**. `draft-save --yes` overwrites the open draft.
+   **Every save carries a version name and a description**: `draft-save <id> <file> --name "<short title>" --description "<what changed and why>" --yes`.
+   Propose both to the user in the dry-run summary (the name is a few words, the description is one or two sentences) and
+   use their wording if they change it. The same applies to the first draft of a new workflow: after `draft-create`, the
+   next save names the version; to name the very first version, save once more with `--name`. A named save makes a new draft
+   version instead of rewriting the open one.
 4. After saving, `uv run .claude/skills/blink-sync/blink_sync.py pull --playbook <id>` to commit the new draft version.
 5. Python: keep Run Python steps thin and put logic in `draft/package/` with tests in `draft/package/tests/`. Run
    `uv run pytest` and `uv run ruff check .`. Pin Pip Install lines to a tag or SHA, never a branch. `draft/package` is the

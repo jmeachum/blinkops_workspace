@@ -107,13 +107,15 @@ B=.claude/skills/blink-api/blink.py
 python3 $B call GET '/workspace/{ws_id}/playbooks/<pb_id>/draft'   # the `playbook` key is the YAML; edit a copy
 python3 $B draft-validate pb.yaml                                  # empty output + exit 0 = valid
 python3 $B --dry-run draft-save <pb_id> pb.yaml                    # shows the request; sends nothing, not even the read
-python3 $B draft-save <pb_id> pb.yaml --yes                        # overwrites the draft
+python3 $B draft-save <pb_id> pb.yaml --yes                        # overwrites the draft (autosave, in place)
+python3 $B draft-save <pb_id> pb.yaml --name "Add retries" --description "why" --yes   # NEW named draft version
 python3 $B draft-create "Name" pb.yaml --pack <pack_id> --yes       # NEW playbook, draft only (no public version)
 uv run .claude/skills/blink-sync/blink_sync.py pull                # commits the new draft version
 ```
 
 - `draft-save` first reads `GET .../draft` to get `playbook_version_id` and `playbook_version_generation_id`, then saves with them. It stops if the playbook has no draft. It prints the save response without the empty `Playbook` object and the stale `updated_at`.
 - It refuses to run without `--yes`. Confirm with the user before using it.
+- **Version name and description:** `--name` / `--description` add `version_name`, `version_description` and `source: "manual"` to the save body, as the UI's manual save does (recorded 2026-12-10). Blink then makes a **new draft version** with that name and description (v3 in the test) instead of rewriting the open one. Without `--name` it is an autosave in place.
 - **`draft-create`** copies what the UI does (recorded 2026-12-10): `POST .../playbooks/ui` makes the playbook with **no versions**, then `POST .../playbooks/{id}/versions/new/save` saves the first draft. Unlike the documented `POST .../playbooks`, it makes no public version. The `new/save` body (`{"playbook", "generation_id": 0}`) mirrors `draft-save` and was **verified live 2026-12-10**: the playbook got `draft v1` and no public version. The command reads `GET .../draft` afterwards and reports the playbook id if no draft exists.
 - The YAML file must be inside the current directory (see Gotchas). Delete it afterwards if it came from a real playbook.
 

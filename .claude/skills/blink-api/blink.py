@@ -376,6 +376,17 @@ def draft_validate(args):
     request(args, "POST", "/workspace/{ws_id}/playbooks/validate", body=validate_body(yaml_text))
 
 
+def save_body(args, yaml_text, generation_id):
+    """Body of the editor's save route. With a version name (the UI's manual save) Blink makes a NEW named
+    draft version; without one it autosaves in place."""
+    body = {"playbook": yaml_text, "generation_id": generation_id}
+    if args.name or args.description:
+        if not args.name:
+            die("--description needs --name")
+        body.update(version_name=args.name, version_description=args.description or "", source="manual")
+    return body
+
+
 def draft_save(args):
     """Save YAML to a playbook's draft through the editor's save route.
 
@@ -383,11 +394,12 @@ def draft_save(args):
     (body), so read them from GET .../draft first. Writes over the open draft: needs --yes.
     """
     yaml_text = read_local_file(args.file, "YAML file")
+    save_body(args, yaml_text, 0)  # reject bad --name/--description before any request
     base = f"/workspace/{{ws_id}}/playbooks/{seg(args.id)}"
     if args.dry_run:  # send nothing, not even the read: show the save call with placeholders
         request(
             args, "POST", f"{base}/versions/VERSION_UUID/save",
-            body={"playbook": yaml_text, "generation_id": 0},
+            body=save_body(args, yaml_text, 0),
         )  # fmt: skip
         return
     if not args.yes:
@@ -402,7 +414,7 @@ def draft_save(args):
         gen = draft["playbook_version_generation_id"]
         saved = api_call(
             "POST", f"{base}/versions/{seg(vid)}/save", args.ws,
-            body={"playbook": yaml_text, "generation_id": gen}, timeout=timeout,
+            body=save_body(args, yaml_text, gen), timeout=timeout,
         )  # fmt: skip
     except BlinkError as e:
         die(str(e), 1)
@@ -541,6 +553,8 @@ def main():
     )
     s.add_argument("id", help="playbook id")
     s.add_argument("file", help="playbook YAML file, inside the current directory")
+    s.add_argument("--name", help="version name: makes a new named draft version, like the UI's manual save")
+    s.add_argument("--description", help="version description (needs --name)")
     s.add_argument("--yes", action="store_true", help="confirm overwriting the draft")
 
     s = sp.add_parser(
