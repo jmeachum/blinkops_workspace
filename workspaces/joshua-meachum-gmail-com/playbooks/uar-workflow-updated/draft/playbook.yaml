@@ -619,25 +619,43 @@ workflow:
           auto_pagination: false
           ci: false
           condition: '{}'
-          fields: name, number, id, created_at, updated_at, created_by, updated_by, text, long_text, long_text_rich_text, second_number, list_by_item
+          fields: campaign_key
           include_column_headers: false
           include_query_metadata: false
           output_format: JSON
           query_method: By Condition
           return_response_without_result_key: false
-          table: test_table
+          table: uar_review_items
       - action: tables.CreateOrUpdateRecords
         id: S52
         name: Create Or Update Records (In Bulk)
         inputs:
-          table:
-            value: test_table
+          key_field:
+            value: item_key
             display_name: |-
-              Test Table
-              test_table
+              Item Key
+              item_key
+          records: '[]'
+          table:
+            value: uar_review_items
+            display_name: |-
+              UAR Review Items
+              uar_review_items
       - action: automations.1b8a4132-7aaa-4b53-ba10-0ce3e8e2013a
         id: S53
         name: Testing workflow-dev-skill
         configuration:
           run_async: true
           subflow_future_schedule_time: '{{ Now() }}'
+      - action: tables.GetRecordsV3
+        id: S54
+        name: Get Records SQL
+        inputs:
+          auto_pagination: false
+          ci: false
+          include_column_headers: false
+          include_query_metadata: false
+          output_format: JSON
+          query_method: SQL Query
+          return_response_without_result_key: false
+          sql: query
