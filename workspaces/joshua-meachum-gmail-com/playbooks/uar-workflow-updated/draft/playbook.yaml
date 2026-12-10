@@ -1,6 +1,6 @@
 name: UAR Workflow - Updated
 automation_type: on_demand
-desc: Per-user quarterly User Access Review. The user keeps or revokes each permission in a web form; the manager reviews only over-privileged permissions the user kept, with a justification to keep. Started weekly by UAR Weekly Dispatcher; an unanswered form is recorded as No Response and sent again next week.
+desc: User Access Review workflow
 inputs:
   campaign_key:
     display_name: Campaign Key (e.g. 2026-Q4)
