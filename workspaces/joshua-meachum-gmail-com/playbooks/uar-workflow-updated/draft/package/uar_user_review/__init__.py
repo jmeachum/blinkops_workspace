@@ -22,6 +22,7 @@ from uar_review.util import get, plain, rows
 __all__ = ["after_manager", "after_user", "form_sent", "manager_form", "queries", "rows", "sql_text", "start"]
 
 DEFAULT_WINDOW_HOURS = 160
+MANAGER_ATTEMPTS = 3  # a Keep without justification is asked again, at most this many forms per run
 
 
 def _emit(result: dict) -> dict:
@@ -68,7 +69,8 @@ def start(context, review_rows: Any, item_rows: Any) -> dict:
     else:
         form = {"form": {}, "field_map": {}, "count": 0, "header": "", "description": ""}
     return _emit({"review_key": review_key, "stage": stage, "user_email": identity_key,
-                  "manager_email": manager_key, "review": review, "items": items, **_with_json(form)})
+                  "manager_email": manager_key, "review": review, "items": items,
+                  "manager_attempts": list(range(1, MANAGER_ATTEMPTS + 1)), **_with_json(form)})
 
 
 def manager_form(context, items: Any) -> dict:
@@ -96,7 +98,8 @@ def after_user(context, items: Any, response: Any, field_map: Any, timed_out: An
 def after_manager(context, items: Any, response: Any, field_map: Any, timed_out: Any = False,
                   attempt: Any = 1) -> dict:
     out = rv.apply_manager_review(rows(items), response, plain(field_map), _review_key(context),
-                                  timed_out=_truthy(timed_out), attempt=int(attempt or 1))
+                                  timed_out=_truthy(timed_out), attempt=int(attempt or 1),
+                                  max_attempts=MANAGER_ATTEMPTS)
     return _emit({**out, "review_records": [out["review"]], "has_updates": bool(out["updates"])})
 
 

@@ -82,6 +82,7 @@ def test_outputs_for_blink_actions(table, capsys):
     from uar_user_review import manager_form
     s = start(ctx(), table["reviews"], table["items"])
     assert json.loads(s["form_json"]) == s["form"]
+    assert s["manager_attempts"] == [1, 2, 3]
     sent = form_sent(ctx(), {}, "user")
     assert sent["records"] == [{k: v for k, v in sent.items() if k != "records"}]
     assert sent["review_key"] == RK
