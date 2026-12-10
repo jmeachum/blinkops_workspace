@@ -16,6 +16,7 @@ workflow:
         inputs:
           cli_version: 3.13.9
           code: git+https://github.com/jmeachum/blinkops_workspace.git@d34f7310e725dfb2fc726d669a6e82f5f9be37fe#subdirectory=workspaces/joshua-meachum-gmail-com/playbooks/testing-workflow-dev-skill-draft/draft/package
+          require_hashes: false
           working_directory: dev_skill_test
       - action: core.pythonV2
         id: S3
