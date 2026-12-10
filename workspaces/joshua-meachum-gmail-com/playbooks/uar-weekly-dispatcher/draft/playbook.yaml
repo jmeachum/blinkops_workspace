@@ -190,12 +190,12 @@ workflow:
         inputs:
           items: '{{steps.S22.output.reviews}}'
         steps:
-          - action: automations.78f1875e-4639-48ba-a241-3897e067221c
-            id: S24
-            name: Start UAR Workflow - Updated (async)
+          - action: automations.495c128b-86fc-4cb5-ad90-4408cd4bcd4b
+            id: S26
+            name: UAR Workflow
             inputs:
-              campaign_key: '{{steps.S23.item.campaign_key}}'
-              identity_key: '{{steps.S23.item.identity_key}}'
+              aws_region: us-east-1
+              user_name: '{{steps.S23.item}}'
             configuration:
               run_async: true
               subflow_future_schedule_time: '{{ Now() }}'
