@@ -1,0 +1,30 @@
+name: Testing workflow-dev-skill draft
+automation_type: on_demand
+desc: Tests the blink-workflow-dev skill. Installs a package from this repo with Pip Install (pinned to a commit SHA) and prints "This worked" from Run Python.
+steps: []
+workflow:
+  - section: Steps
+    steps:
+      - action: core.create_working_directory
+        id: S1
+        name: Create Working Directory
+        inputs:
+          working_directory: dev_skill_test
+      - action: core.pip
+        id: S2
+        name: Pip Install
+        inputs:
+          cli_version: 3.13.9
+          code: git+https://github.com/jmeachum/blinkops_workspace.git@d34f7310e725dfb2fc726d669a6e82f5f9be37fe#subdirectory=workspaces/joshua-meachum-gmail-com/playbooks/testing-workflow-dev-skill-draft/draft/package
+          require_hashes: false
+          working_directory: '{{get_file("dev_skill_test").identifier}}'
+      - action: core.pythonV2
+        id: S3
+        name: Run Python
+        inputs:
+          cli_version: 3.13.9
+          code: |-
+            from testing_workflow_dev_skill import main
+
+            main(context)
+          working_directory: '{{get_file("dev_skill_test").identifier}}'
