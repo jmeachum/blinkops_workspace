@@ -266,8 +266,12 @@ def apply_manager_review(items: list[dict], response: Any, field_map: dict, revi
 
 
 def form_sent(review: dict, stage: str, now: Any = None, window_hours: float = 160,
-              execution_id: str = "") -> dict:
-    """The review row update when a form goes out: status, expiry and attempt count."""
+              execution_id: str = "", attempt: int = 1) -> dict:
+    """The review row update when a form goes out: status, expiry and attempt count.
+
+    ``review`` is the row as read at the start of the stage. ``attempt`` is the form's number within this run
+    (the manager form is sent again when a justification is missing), so the stored count is the count before
+    this run plus ``attempt``, not plus one each time from the same stale row."""
     now = iso(now)
     who = "user" if stage == "user" else "manager"
     return {
@@ -275,9 +279,51 @@ def form_sent(review: dict, stage: str, now: Any = None, window_hours: float = 1
         "status": "Awaiting User" if who == "user" else "Awaiting Manager",
         "form_expires_at": add_hours(now, window_hours),
         f"{who}_form_sent_at": now,
-        f"{who}_attempts": int(review.get(f"{who}_attempts") or 0) + 1,
+        f"{who}_attempts": int(review.get(f"{who}_attempts") or 0) + max(int(attempt or 1), 1),
         "last_execution_id": execution_id,
     }
+
+
+def _fmt_counts(d: dict) -> str:
+    return ", ".join(f"{k} {v}" for k, v in d.items()) or "none"
+
+
+def review_summary(review: dict, items: list[dict]) -> dict:
+    """End-of-run summary from the review row and items as stored: status, counts per decision, and the
+    over-privileged items with the manager's decision. ``text`` is ready to print."""
+    review = review or {}
+    def count(field: str) -> dict:
+        out: dict = {}
+        for i in items:
+            v = i.get(field) or "Pending"
+            out[v] = out.get(v, 0) + 1
+        return dict(sorted(out.items()))
+    flagged = [i for i in _sorted(items) if i.get("over_privileged")]
+    user, manager, final = count("user_decision"), count("manager_decision"), count("final_decision")
+    to_revoke = sum(1 for i in items
+                    if i.get("final_decision") == "Revoke" and i.get("remediation_status") == "Pending")
+    lines = [
+        f"USER ACCESS REVIEW {review.get('review_key', '')}",
+        f"Status: {review.get('status') or 'unknown'}   Open items: {items_open(items)} of {len(items)}",
+        f"User attempts: {int(review.get('user_attempts') or 0)}   "
+        f"Manager attempts: {int(review.get('manager_attempts') or 0)}",
+        f"User decisions: {_fmt_counts(user)}",
+        f"Manager decisions: {_fmt_counts(manager)}",
+        f"Final decisions: {_fmt_counts(final)}",
+        f"Awaiting revocation: {to_revoke}",
+    ]
+    if flagged:
+        lines.append(f"Over-privileged items ({len(flagged)}):")
+        for n, i in enumerate(flagged, 1):
+            why = f" - justification: {i['manager_justification']}" if i.get("manager_justification") else ""
+            lines.append(f"  #{n} {i.get('system', '')} · {i.get('permission_name', '')}: user "
+                         f"{i.get('user_decision') or 'Pending'}, manager {i.get('manager_decision') or 'Pending'}, "
+                         f"final {i.get('final_decision') or 'Pending'}{why}")
+    return {"review_key": review.get("review_key", ""), "status": review.get("status") or "",
+            "items_total": len(items), "items_open": items_open(items), "user_decisions": user,
+            "manager_decisions": manager, "final_decisions": final, "awaiting_revocation": to_revoke,
+            "text": "\n".join(lines)}
+
 
 
 def select_reviews(open_rows: Any, review_rows: Any, now: Any = None) -> list[dict]:

@@ -172,6 +172,40 @@ def test_form_sent_sets_expiry_and_attempts():
     assert m["status"] == "Awaiting Manager" and m["manager_attempts"] == 1
 
 
+def test_form_sent_counts_each_resend_in_one_run():
+    """The manager loop reads the review row once, then sends up to three forms: the count must still grow."""
+    row = {"review_key": RK, "manager_attempts": 1}  # one manager form in an earlier run
+    assert [review.form_sent(row, "manager", NOW, attempt=n)["manager_attempts"] for n in (1, 2, 3)] == [2, 3, 4]
+    assert review.form_sent(row, "manager", NOW, attempt=0)["manager_attempts"] == 2
+
+
+def test_review_summary_after_manager_keeps_one_with_justification(items):
+    u = review.apply_user_review(items, answer_all(review.user_form(items), "Keep"),
+                                 review.user_form(items)["field_map"], RK, NOW)
+    mf = review.manager_form(u["items"])
+    resp = answer_all(mf, "Revoke")
+    first = next(iter(mf["field_map"]))
+    resp[first], resp[f"{first}_justification"] = "Keep", "Needed for the infra on-call rota"
+    m = review.apply_manager_review(u["items"], resp, mf["field_map"], RK, LATER)
+    row = {"review_key": RK, "status": m["review"]["status"], "user_attempts": 1, "manager_attempts": 2}
+    out = review.review_summary(row, m["items"])
+    assert out["status"] == "Complete" and out["items_total"] == 18 and out["items_open"] == 0
+    assert out["final_decisions"] == {"Keep": 11, "Revoke": 7}
+    assert out["manager_decisions"] == {"Keep": 1, "Not Required": 10, "Revoke": 7}
+    assert out["awaiting_revocation"] == 7
+    text = out["text"]
+    assert text.startswith(f"USER ACCESS REVIEW {RK}\nStatus: Complete   Open items: 0 of 18")
+    assert "Manager attempts: 2" in text and "Over-privileged items (8):" in text
+    assert "justification: Needed for the infra on-call rota" in text
+    assert text.count("manager Revoke, final Revoke") == 7
+
+
+def test_review_summary_empty_review():
+    out = review.review_summary({}, [])
+    assert out["items_total"] == 0 and out["final_decisions"] == {}
+    assert "User decisions: none" in out["text"] and "Over-privileged" not in out["text"]
+
+
 def test_select_reviews_skips_active_forms():
     open_rows = [{"review_key": "2026-Q4|a@x.com"}, {"review_key": "2026-Q4|a@x.com"},
                  {"review_key": "2026-Q4|b@x.com"}, {"review_key": "2026-Q4|c@x.com"}, {}]
