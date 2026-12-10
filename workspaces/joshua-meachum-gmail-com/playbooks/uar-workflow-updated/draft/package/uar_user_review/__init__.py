@@ -22,7 +22,7 @@ from uar_review import review as rv
 from uar_review.util import get, plain, rows
 
 __all__ = ["after_manager", "after_user", "form_sent", "manager_form", "queries", "recipients", "rows", "sql_text",
-           "start"]
+           "start", "summary"]
 
 DEFAULT_WINDOW_HOURS = 160
 MANAGER_ATTEMPTS = 3  # a Keep without justification is asked again, at most this many forms per run
@@ -91,12 +91,14 @@ def manager_form(context, items: Any) -> dict:
     return _emit(_with_json(rv.manager_form(rows(items), identity_key, campaign_key)))
 
 
-def form_sent(context, review: Any, stage: str) -> dict:
-    """Review row update when a form goes out (status, expiry, attempts), as ``records`` for a bulk upsert."""
+def form_sent(context, review: Any, stage: str, attempt: Any = 1) -> dict:
+    """Review row update when a form goes out (status, expiry, attempts), as ``records`` for a bulk upsert.
+    ``review`` is the row read at the start of the stage; ``attempt`` is the form's number in this run (the
+    manager loop item), so a form sent again counts as another attempt."""
     hours = float(get(context.inputs, "review_window_hours", DEFAULT_WINDOW_HOURS) or DEFAULT_WINDOW_HOURS)
     execution_id = str(get(context.metadata, "execution_id", ""))
     row = rv.form_sent(plain(review) or {"review_key": _review_key(context)}, stage, window_hours=hours,
-                       execution_id=execution_id)
+                       execution_id=execution_id, attempt=int(attempt or 1))
     return _emit({**row, "records": [row]})
 
 
@@ -113,6 +115,14 @@ def after_manager(context, items: Any, response: Any, field_map: Any, timed_out:
                                   timed_out=_truthy(timed_out), attempt=int(attempt or 1),
                                   max_attempts=MANAGER_ATTEMPTS)
     return _emit({**out, "review_records": [out["review"]], "has_updates": bool(out["updates"])})
+
+
+def summary(context, review_rows: Any, item_rows: Any) -> dict:
+    """End-of-run summary from the review row and items read again after both stages; ``text`` is printed."""
+    review_key = _review_key(context)
+    items = [i for i in rows(item_rows) if i.get("review_key", review_key) == review_key]
+    review = next((r for r in rows(review_rows) if r.get("review_key") == review_key), {"review_key": review_key})
+    return _emit(rv.review_summary(review, items))
 
 
 def _truthy(v: Any) -> bool:

@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from blink_context import make_context
 from uar_review import transform
-from uar_user_review import after_manager, after_user, form_sent, rows, start
+from uar_user_review import after_manager, after_user, form_sent, rows, start, summary
 
 HERE = Path(__file__).resolve()
 MOCK = HERE.parents[2] / "uar_mock_data.json"
@@ -102,3 +102,16 @@ def test_override_emails_change_only_the_recipients(table, capsys):
     assert blank["user_email"] == "emma.wilson@example.com"
     assert blank["manager_email"] == "david.miller@example.com"
     capsys.readouterr()
+
+
+def test_manager_resend_counts_attempts_and_summary(table, capsys):
+    s = start(ctx(), table["reviews"], table["items"])
+    u = after_user(ctx(), s["items"], {k: "Keep" for k in s["field_map"]}, s["field_map"])
+    review_row = {**s["review"], "manager_attempts": 0}
+    # S30 gets the loop item (S25.item) as the attempt number
+    assert [form_sent(ctx(), review_row, "manager", n)["manager_attempts"] for n in ("1", "2")] == [1, 2]
+    out = summary(ctx(), {"results": [{**review_row, "status": "Awaiting Manager", "manager_attempts": 2}]},
+                  {"results": u["items"]})
+    assert out["review_key"] == RK and out["items_open"] == 8 and out["status"] == "Awaiting Manager"
+    assert "Manager attempts: 2" in out["text"]
+    assert json.loads(capsys.readouterr().out.splitlines()[-1]) == out
