@@ -8,7 +8,7 @@ version = "0.2.0"
 description = "Per-user User Access Review run: thin entry points over the uar_review lib."
 requires-python = ">=3.11"
 dependencies = [
-    "uar-review @ git+https://github.com/jmeachum/blinkops_workspace.git@4d3ecdafad3d4cac30477ee27512da672c898b0f#subdirectory=libs/uar_review",
+    "uar-review @ git+https://github.com/jmeachum/blinkops_workspace.git@35decbf6da3e170571b4903dcbf2e0c70e571d98#subdirectory=libs/uar_review",
 ]
 
 [tool.setuptools]
