@@ -1,5 +1,10 @@
 name: UAR Weekly Dispatcher
 automation_type: on_demand
+desc: |-
+  Weekly User Access Review dispatcher. Collects access data, refreshes the UAR tables for the quarter's campaign, and starts a per-user review for every review with open items.
+
+
+  Campaign Key can be used to override previous runs when testing.
 inputs:
   campaign_key:
     display_name: Campaign Key override (default is the current quarter, e.g. 2026-Q4)
