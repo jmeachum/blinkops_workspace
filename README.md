@@ -1,8 +1,24 @@
 # BlinkOps Solutions Engineer development environment
 
-A working environment for solutions engineers who build, version, test and review [Blink](https://www.blinkops.com)
-playbooks (workflows). It combines a git repo that mirrors a Blink tenant with a set of Claude Code skills that
-automate the work around it, all inside a hardened devcontainer.
+A secure development environment for solutions engineers who build, version, unit test and review
+[Blink](https://www.blinkops.com) playbooks (workflows). A git repo mirrors a Blink tenant, Claude Code skills automate
+the work around it, and everything runs inside a hardened devcontainer.
+
+> **Status:** prototype on a candidate trial tenant, not production-ready.
+
+## Why this exists
+
+Blink has agentic playbook development built into the platform. What this repo adds is a better way to unit test the
+Python that is used within playbooks. The playbooks and that Python live in git, where
+Claude Code, working from a secure devcontainer, can read, change, test and review them. It gives you:
+
+- **History:** every draft and published version is a git commit: what changed, when and by whom.
+- **Unit-tested Python:** the code that is used ives in packages with pytest tests, using a fake Blink `context`.
+- **Review gate:** each playbook is reviewed against Blink's limits (retries, timeouts, loops, the 5000-step cap) before it is published.
+- **Reuse:** shared logic lives in versioned packages (`libs/`), pinned by tag or SHA.
+- **Proof:** the UAR access-review playbooks were built with it. `UAR Workflow - Updated` went through 36 draft versions, with failure-path tests and a clean review.
+
+## Skills
 
 | You want to | Use |
 |---|---|
